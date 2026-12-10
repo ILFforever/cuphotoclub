@@ -270,8 +270,61 @@ export default defineNuxtConfig({
   },
 
   icon: {
-    // heroicons (Tailwind Plus icons) + simple-icons (brand logos)
-    serverBundle: { collections: ['heroicons', 'simple-icons'] }
+    // Every icon ships in the client bundle; nothing is fetched at runtime.
+    // The old server bundle inlined whole collections into the Worker
+    // (simple-icons alone is ~4.8 MB) to serve 43 icons, and loading one in a
+    // cold isolate costs far more than the free plan's 10 ms CPU per request.
+    // Add new icons to this list: dynamic names (`:name="…"`) aren't scanned.
+    provider: 'none',
+    serverBundle: false,
+    clientBundle: {
+      scan: true,
+      icons: [
+        'heroicons:archive-box',
+        'heroicons:arrow-left',
+        'heroicons:arrow-path',
+        'heroicons:arrow-right',
+        'heroicons:arrow-top-right-on-square',
+        'heroicons:arrow-up-right',
+        'heroicons:arrow-up-tray',
+        'heroicons:arrow-uturn-left',
+        'heroicons:arrows-pointing-out',
+        'heroicons:arrows-up-down',
+        'heroicons:bars-3',
+        'heroicons:bookmark',
+        'heroicons:calendar',
+        'heroicons:calendar-days',
+        'heroicons:check',
+        'heroicons:check-circle',
+        'heroicons:chevron-down',
+        'heroicons:chevron-left',
+        'heroicons:chevron-right',
+        'heroicons:cursor-arrow-rays',
+        'heroicons:document-text',
+        'heroicons:eye',
+        'heroicons:eye-slash',
+        'heroicons:globe-alt',
+        'heroicons:inbox',
+        'heroicons:key',
+        'heroicons:link',
+        'heroicons:magnifying-glass',
+        'heroicons:map-pin',
+        'heroicons:no-symbol',
+        'heroicons:pencil-square',
+        'heroicons:photo',
+        'heroicons:plus',
+        'heroicons:squares-2x2',
+        'heroicons:squares-plus',
+        'heroicons:star-solid',
+        'heroicons:trash',
+        'heroicons:user-group',
+        'heroicons:wrench-screwdriver',
+        'heroicons:x-mark',
+        'simple-icons:facebook',
+        'simple-icons:instagram',
+        'simple-icons:linktree'
+      ]
+    }
   },
 
   i18n: {
