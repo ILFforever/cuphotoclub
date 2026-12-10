@@ -18,6 +18,17 @@ export default defineEventHandler(async (event) => {
   }
 
   setHeader(event, 'Cache-Control', 'public, max-age=31536000, immutable')
+
+  // On Cloudflare, stream straight from the R2 binding and keep a copy in the
+  // edge cache. blob.serve() reads the whole file into Worker memory and makes
+  // a second R2 call for its metadata. With full-size photos and a page of
+  // them loading at once, that buffering is what pushes an isolate past its
+  // memory limit (Error 1102). Pages Function responses aren't cached by
+  // Cloudflare on their own, so without the Cache API every view of every
+  // photo was a fresh R2 read.
+  const served = await serveFromR2(event, pathname)
+  if (served) return served
+
   if (shouldProxyRemoteImages()) {
     const remoteOrigin = getRemoteImageOrigin()
     if (remoteOrigin) {
@@ -75,4 +86,65 @@ async function fetchRemoteImage(event: H3Event, origin: string, pathname: string
   catch {
     return null
   }
+}
+
+interface R2ObjectBodyLike {
+  body: ReadableStream
+  size: number
+  httpEtag: string
+  writeHttpMetadata(headers: Headers): void
+}
+interface R2BucketLike {
+  get(key: string): Promise<R2ObjectBodyLike | null>
+}
+interface CacheLike {
+  match(request: Request): Promise<Response | undefined>
+  put(request: Request, response: Response): Promise<void>
+}
+
+async function serveFromR2(event: H3Event, pathname: string): Promise<Response | null> {
+  const bucket = (event.context.cloudflare?.env as { BLOB?: R2BucketLike } | undefined)?.BLOB
+  if (!bucket) return null
+
+  // caches.default exists on the custom domain; on *.pages.dev it's a no-op.
+  const cache = (globalThis as { caches?: { default?: CacheLike } }).caches?.default
+  const url = getRequestURL(event)
+  const cacheKey = new Request(`${url.origin}${url.pathname}`, { method: 'GET' })
+
+  if (cache) {
+    const hit = await cache.match(cacheKey).catch(() => undefined)
+    if (hit) return hit
+  }
+
+  const object = await bucket.get(decodeURIComponent(pathname))
+  if (!object) throw createError({ statusCode: 404, message: 'ไม่พบรูปภาพ' })
+
+  const headers = new Headers()
+  object.writeHttpMetadata(headers)
+  if (!headers.has('content-type')) headers.set('content-type', contentTypeFor(pathname))
+  headers.set('content-length', String(object.size))
+  headers.set('etag', object.httpEtag)
+  headers.set('cache-control', 'public, max-age=31536000, immutable')
+  headers.set('x-content-type-options', 'nosniff')
+
+  const response = new Response(object.body, { headers })
+  if (cache) {
+    event.waitUntil(cache.put(cacheKey, response.clone()).catch(() => undefined))
+  }
+  return response
+}
+
+const CONTENT_TYPES: Record<string, string> = {
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  svg: 'image/svg+xml'
+}
+
+function contentTypeFor(pathname: string) {
+  const ext = pathname.split('.').pop()?.toLowerCase() || ''
+  return CONTENT_TYPES[ext] || 'application/octet-stream'
 }
