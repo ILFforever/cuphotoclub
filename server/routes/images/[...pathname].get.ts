@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { isPrivateR2Key } from '~~/shared/r2Prefixes'
+import { isSmallCopyKey, parseSmallCopyKey } from '~~/shared/smallCopies'
 
 // The private-prefix gate is a string comparison rather than a per-request
 // lookup — which matters, because this route is immutable-cached at the edge and
@@ -17,6 +18,17 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'ไม่พบรูปภาพ' })
   }
 
+  // A small copy (shared/smallCopies.ts) is public exactly when its original
+  // is. Until one exists, the original is served in its place.
+  let fallbackKey: string | undefined
+  if (isSmallCopyKey(decodeURIComponent(pathname))) {
+    const copy = parseSmallCopyKey(decodeURIComponent(pathname))
+    if (!copy || isPrivateR2Key(copy.original)) {
+      throw createError({ statusCode: 404, message: 'ไม่พบรูปภาพ' })
+    }
+    fallbackKey = copy.original
+  }
+
   setHeader(event, 'Cache-Control', 'public, max-age=31536000, immutable')
 
   // On Cloudflare, stream straight from the R2 binding and keep a copy in the
@@ -26,7 +38,7 @@ export default defineEventHandler(async (event) => {
   // memory limit (Error 1102). Pages Function responses aren't cached by
   // Cloudflare on their own, so without the Cache API every view of every
   // photo was a fresh R2 read.
-  const served = await serveFromR2(event, pathname)
+  const served = await serveFromR2(event, pathname, fallbackKey)
   if (served) return served
 
   if (shouldProxyRemoteImages()) {
@@ -37,6 +49,10 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  if (fallbackKey && !(await blob.head(decodeURIComponent(pathname)).catch(() => null))) {
+    setHeader(event, 'Cache-Control', 'public, max-age=300')
+    return blob.serve(event, fallbackKey)
+  }
   return blob.serve(event, pathname)
 })
 
@@ -102,7 +118,7 @@ interface CacheLike {
   put(request: Request, response: Response): Promise<void>
 }
 
-async function serveFromR2(event: H3Event, pathname: string): Promise<Response | null> {
+async function serveFromR2(event: H3Event, pathname: string, fallbackKey?: string): Promise<Response | null> {
   const bucket = (event.context.cloudflare?.env as { BLOB?: R2BucketLike } | undefined)?.BLOB
   if (!bucket) return null
 
@@ -116,19 +132,26 @@ async function serveFromR2(event: H3Event, pathname: string): Promise<Response |
     if (hit) return hit
   }
 
-  const object = await bucket.get(decodeURIComponent(pathname))
+  let object = await bucket.get(decodeURIComponent(pathname))
+  let isFallback = false
+  if (!object && fallbackKey) {
+    object = await bucket.get(fallbackKey)
+    isFallback = true
+  }
   if (!object) throw createError({ statusCode: 404, message: 'ไม่พบรูปภาพ' })
 
   const headers = new Headers()
   object.writeHttpMetadata(headers)
-  if (!headers.has('content-type')) headers.set('content-type', contentTypeFor(pathname))
+  if (!headers.has('content-type')) headers.set('content-type', contentTypeFor(isFallback ? fallbackKey! : pathname))
   headers.set('content-length', String(object.size))
   headers.set('etag', object.httpEtag)
-  headers.set('cache-control', 'public, max-age=31536000, immutable')
+  // A stand-in original is cached briefly and kept out of the edge cache, so
+  // the copy shows up once it has been made.
+  headers.set('cache-control', isFallback ? 'public, max-age=300' : 'public, max-age=31536000, immutable')
   headers.set('x-content-type-options', 'nosniff')
 
   const response = new Response(object.body, { headers })
-  if (cache) {
+  if (cache && !isFallback) {
     event.waitUntil(cache.put(cacheKey, response.clone()).catch(() => undefined))
   }
   return response

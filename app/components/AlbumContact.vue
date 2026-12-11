@@ -134,7 +134,7 @@ onUnmounted(() => {
             :class="{ 'is-admin-selected': selectedRow === item.row && (selectedCell === item.cell || selectedCell === undefined) }"
             @click="show(item.i)"
           >
-            <AppImg :src="item.src" :alt="item.caption || album.title" sizes="180px" />
+            <AppImg :src="item.src" :alt="item.caption || album.title" sizes="180px" small />
             <span v-if="item.caption" class="cell__cap" :lang="textLang(item.caption)">{{ item.caption }}</span>
           </button>
           <div
@@ -185,7 +185,7 @@ onUnmounted(() => {
           :aria-label="`Open image ${i + 1}`"
           @click="show(i)"
         >
-          <AppImg :src="img.src" :alt="img.caption || album.title" sizes="72px" />
+          <AppImg :src="img.src" :alt="img.caption || album.title" sizes="72px" small />
         </button>
       </div>
     </div>

@@ -24,6 +24,9 @@ import type { BlobObject } from '@nuxthub/core/blob'
 //                                      (the upload "complete" routes)
 //     forgetR2Objects(keys)            after the browser deletes straight from
 //                                      R2 via presigned URLs (delete sessions)
+//     deleteSmallCopies(keys)          with forgetR2Objects, when originals are
+//                                      deleted for good (deleteR2Object does it
+//                                      for you)
 //
 //   Calling blob.put / blob.delete directly is a bug: the object works fine
 //   but the storage numbers silently drift from what Cloudflare bills.
@@ -150,6 +153,8 @@ export async function putR2Object(...args: Parameters<typeof blob.put>): Promise
 export async function deleteR2Object(key: string) {
   await blob.delete(key)
   await forgetR2Objects([key])
+  // A photo's small copies (server/utils/smallCopies.ts) go with it.
+  await deleteSmallCopies([key])
 }
 
 // Record a server-side copy. The bytes are identical, so size and type come
@@ -321,6 +326,9 @@ export function prefixUpperBound(prefix: string): string {
 // the bucket.
 export async function listIndexedR2Images(prefix?: string) {
   const conditions = [sql`${schema.r2Objects.contentType} LIKE 'image/%'`]
+  // Small copies (thumbs/) belong to their originals and are never referenced
+  // on their own, so the inventory would otherwise list each one as unused.
+  if (!prefix?.startsWith('thumbs/')) conditions.push(sql`${schema.r2Objects.key} NOT LIKE 'thumbs/%'`)
   if (prefix) {
     conditions.push(
       sql`${schema.r2Objects.key} >= ${prefix}`,

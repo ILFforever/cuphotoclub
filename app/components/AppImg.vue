@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SMALL_COPY_WIDTHS, smallCopySrc, smallCopySrcset } from '~~/shared/smallCopies'
+
 // Site-wide image loading with a progressive blur-to-sharp reveal.
 //
 //  • default (thumbnails, feed cards, album frames): starts blurred and
@@ -19,11 +21,20 @@ const props = defineProps<{
   // the ~8k-image album walls or the random flip-grid, or a month of traffic
   // will blow through the 5,000 unique-transformations/month free tier.
   optimize?: boolean
+  // For images only ever shown small (grid cells, filmstrips): serve the stored
+  // small copies (shared/smallCopies.ts) instead of the original. Free and
+  // unlimited, unlike `optimize`. Never set it on a full-size view.
+  small?: boolean
 }>()
 
 // R2 blob images are already served by the app's /images route. Render those
 // directly so covers do not depend on Nuxt Image's remote-domain allowlist.
 const isRoutedImage = computed(() => props.src?.startsWith('/images/'))
+
+const routedSrc = computed(() =>
+  props.small && isRoutedImage.value ? smallCopySrc(props.src, SMALL_COPY_WIDTHS[0]) : props.src)
+const routedSrcset = computed(() =>
+  props.small && isRoutedImage.value ? smallCopySrcset(props.src) : undefined)
 
 // In production, routed images go through Cloudflare Image Transformations
 // (/cdn-cgi/image/ via the `cloudflare` Nuxt Image provider) so they get a
@@ -33,6 +44,7 @@ const isRoutedImage = computed(() => props.src?.startsWith('/images/'))
 const transformFailed = ref(false)
 const useTransforms = computed(() =>
   props.optimize === true
+  && !props.small
   && isRoutedImage.value
   && useRuntimeConfig().public.imageTransforms === true
   && !transformFailed.value
@@ -91,7 +103,8 @@ onMounted(() => {
   <img
     v-else-if="isRoutedImage"
     ref="imgEl"
-    :src="props.src"
+    :src="routedSrc"
+    :srcset="routedSrcset"
     :alt="props.alt ?? ''"
     :sizes="props.sizes"
     :width="props.width"

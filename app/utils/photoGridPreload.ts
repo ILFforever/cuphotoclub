@@ -1,4 +1,5 @@
 import type { PhotoGridImage } from '~~/server/api/photogrid.get'
+import { smallCopySrc } from '~~/shared/smallCopies'
 
 export const PHOTO_GRID_BATCH_COUNT = 250
 
@@ -19,19 +20,16 @@ export interface DecodedGridImage {
 // per src. Settled entries are dropped so failed loads can retry.
 const decoding = new Map<string, Promise<DecodedGridImage>>()
 
-// Grid tiles render at most two cells wide (~200px at rowHeight 70), so ask
-// Cloudflare Image Transformations for a retina-sized thumb instead of pulling
-// the full-size R2 original (~300 KB → ~15 KB). format=auto lets Cloudflare
-// pick avif/webp per browser support; results are edge-cached for a year (the
-// origin /images route sends immutable cache headers).
+// Grid tiles render at most two cells wide (~200px at rowHeight 70), so they
+// use the stored 400px small copy (shared/smallCopies.ts) instead of the
+// full-size R2 original. Copies are free and unlimited, which is what lets the
+// grid draw from the whole library; until a photo has one, /images serves the
+// original in its place.
 //
-// onerror=redirect is the safety net for the free plan's 5,000 unique
-// transformations a month: past that, a NEW transform returns error 9422 (a
-// broken tile), while cached ones keep serving. With the redirect, an
-// over-quota tile falls back to the full-size original from /images — heavier,
-// but the grid still shows the photo. Only works because the source is on this
-// same zone.
+// Anything outside /images (there should be nothing) keeps the old Cloudflare
+// transform, with onerror=redirect falling back to the original.
 export function gridThumbSrc(src: string): string {
+  if (src.startsWith('/images/')) return smallCopySrc(src, 400)
   return `/cdn-cgi/image/width=400,quality=75,format=auto,onerror=redirect${src}`
 }
 

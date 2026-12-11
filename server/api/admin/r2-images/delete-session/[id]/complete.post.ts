@@ -47,6 +47,8 @@ export default defineEventHandler(async (event) => {
     // The browser deleted these straight from R2 via presigned URLs, so the
     // index is updated here (see server/utils/r2Objects.ts).
     await forgetR2Objects(deleted.map(item => item.key))
+    // Their small copies are tiny and few, so the server removes them itself.
+    await deleteSmallCopies(updatedItems.filter(item => item.status === 'deleted').map(item => item.key)).catch(() => {})
     await recordAdminAudit(actor, {
       action: 'delete',
       entityType: 'media',

@@ -534,6 +534,7 @@ async function uploadPreparedFile(
 
     if (item.sessionId && item.itemId) {
       const { key } = await uploadPreparedFileDirect(item)
+      await saveSmallCopies(key, item.toUpload)
       if (!model.value.includes(key) && !uploadedKeySet.has(key)) {
         uploadedKeySet.add(key)
         uploadedKeys.push(key)
@@ -570,6 +571,21 @@ async function uploadPreparedFile(
     task.value.done = done.value
   }
   return stoppedByResourceLimit
+}
+
+// Grids and filmstrips show the small copies (app/utils/smallCopies.ts), so
+// make them right after the photo lands. Admin uploads only: copies are public,
+// and the contribute page's uploads stay private until published. A failure is
+// not an upload failure; the one-time run on /admin/small-copies fills gaps.
+const SMALL_COPIES_ENDPOINT_BASE = '/api/admin/upload/sessions'
+async function saveSmallCopies(key: string, file: File) {
+  if (props.endpointBase !== SMALL_COPIES_ENDPOINT_BASE) return
+  try {
+    await storeSmallCopies(key, file, uploadSignal ?? undefined)
+  }
+  catch {
+    // Left for the one-time run.
+  }
 }
 
 async function uploadPreparedFileDirect(item: UploadManifestItem) {
