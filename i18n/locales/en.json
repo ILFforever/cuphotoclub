@@ -1748,5 +1748,283 @@
       "gotcha4": "Turning off link sharing on the sheet. The live page keeps showing the last good copy, and the sync page shows an error.",
       "syncDetails": "Sync details"
     }
+  },
+  "camp": {
+    "title": "CU Photo Camp · Phu Kradueng",
+    "eyebrow": "CU Photo Club · 15–21 Dec 2026",
+    "app": {
+      "tabs": {
+        "prep": "Prepare",
+        "schedule": "Schedule",
+        "today": "Today",
+        "trails": "Trails",
+        "help": "Help"
+      },
+      "nav": "Camp sections",
+      "dates": "15–21 Dec 2026",
+      "place": "Phu Kradueng National Park, Loei",
+      "day": "Day {n}",
+      "dayShort": "D{n}",
+      "countdownDays": "The bus leaves in {n} days",
+      "countdownOne": "The bus leaves tomorrow",
+      "countdownToday": "The bus leaves today at {time}",
+      "meet": "Registration from {time}, under Mahamakut Building, Chula",
+      "packTitle": "What to bring",
+      "packCount": "{n} of {total} packed",
+      "packNote": "Ticks stay on this phone only.",
+      "onTopTitle": "On the mountain",
+      "costsTitle": "What you pay for",
+      "firstDayTitle": "Day 0 at Chula",
+      "now": "Now",
+      "next": "Next",
+      "inMin": "in {n} min",
+      "inHours": "in {h} h {m} min",
+      "minLeft": "{n} min left",
+      "between": "Between activities",
+      "until": "until {time}",
+      "dayDone": "Nothing more on the schedule today.",
+      "tomorrow": "Tomorrow",
+      "tomorrowFirst": "Starts {time}: {title}",
+      "lightsOut": "Power goes off in {n} min. Charge your batteries now.",
+      "lightsOutDone": "Power is off until morning.",
+      "late": "Running {n} min late. Times below include the delay.",
+      "early": "Running {n} min early. Times below include the change.",
+      "updated": "Updated {time}",
+      "offline": "Offline. Showing the last saved schedule.",
+      "staffOnly": "Staff",
+      "owner": "Owner",
+      "kit": "Kit",
+      "trailsNone": "No hike on this day.",
+      "trailsPick": "Pick a day to see its route.",
+      "stops": "Stops",
+      "km": "{n} km",
+      "mapTitle": "Map of the plateau",
+      "mapLead": "An offline map is on its way. Until then, open the park in Google Maps while you have signal.",
+      "mapOpen": "Open in Google Maps",
+      "nearbyTitle": "Near the lodging",
+      "hoursTitle": "Park opening hours",
+      "hoursNote": "Check the board at the park office for changes.",
+      "emergencyTitle": "Emergency",
+      "emergencyLead": "Injured or unwell: tell the nearest staff member first. For a medical emergency in Thailand, call 1669.",
+      "call1669": "Call 1669",
+      "leaderTitle": "Your group leader",
+      "leaderLead": "Your group leader is your first contact for anything. Their number is in your group's LINE chat.",
+      "rangersTitle": "Park rangers",
+      "rangersLead": "The park office is at Wang Kwang, next to the lodging.",
+      "safetyTitle": "Stay safe",
+      "safety": [
+        "Walk with your group. Never walk a trail alone.",
+        "The trails have no lights. Keep your headlamp with you from the afternoon on.",
+        "Keep back from cliff edges, above all in fog.",
+        "Wild elephants and boar live here. Give them space and don't feed anything.",
+        "Nights drop to 0–10°C. Keep a warm layer in your bag."
+      ],
+      "redMode": "Red light",
+      "redModeOn": "Red light on",
+      "redModeHint": "For night shooting: a dim red screen keeps your eyes used to the dark.",
+      "language": "ภาษาไทย",
+      "recapTitle": "Thanks for coming to camp",
+      "recapLead": "Six days, over 40 km of trails and a lot of photos. See you at the next trip.",
+      "recapSchedule": "Look back at the schedule",
+      "recapStats": [
+        "6 days",
+        "~45 km on foot",
+        "1,316 m up"
+      ],
+      "staffBanner": "Staff view: shows staff-only rows, owners and notes.",
+      "staffHelp": "Live control help",
+      "staffSync": "Sync",
+      "install": "Open this page once on Day 0 while you have signal, so it works on the mountain."
+    },
+    "sync": {
+      "pageTitle": "Sync live schedule",
+      "lead": "The live page re-reads the Google Sheet by itself about once a minute. Use Sync now when an edit has to reach phones straight away.",
+      "syncNow": "Sync now",
+      "syncing": "Syncing…",
+      "lastSync": "Last successful sync",
+      "lastAttempt": "Last attempt",
+      "never": "Never",
+      "rows": "Schedule rows",
+      "staffPhones": "Staff phone numbers",
+      "ok": "Synced. The live page will show it within 30 seconds.",
+      "throttled": "Synced less than 10 seconds ago. Try again in a moment.",
+      "skipped": "Rows skipped",
+      "row": "Row {n}",
+      "tabNote": "{tab} tab",
+      "openLive": "Open camp page",
+      "failed": "Sync failed. Check your connection and try again.",
+      "errors": {
+        "not-configured": "The sheet isn't connected. Set NUXT_CAMP_SHEET_ID on the server.",
+        "unreachable": "Couldn't reach Google Sheets. The live page keeps showing the last good copy.",
+        "not-shared": "Google refused access. Set the sheet's General access to Anyone with the link (Viewer).",
+        "tab-missing": "Couldn't find the \"{tab}\" tab, or its header row is wrong. Check the tab name and the first row.",
+        "no-rows": "The \"{tab}\" tab has no usable rows. The live page keeps showing the last good copy."
+      },
+      "warn": {
+        "day": "day \"{value}\" should be d0 to d5.",
+        "start": "start \"{value}\" is not a time. Use HH:MM.",
+        "end": "end \"{value}\" is not a time. Use HH:MM.",
+        "endBeforeStart": "end is before start ({value}).",
+        "type": "type \"{value}\" is not one of: meet, travel, climb, walk, shoot, meal, rest, activity, talk, staff, end.",
+        "title": "title_th is empty.",
+        "delay": "delay_minutes \"{value}\" should be a number of minutes. Ignored.",
+        "delayFrom": "delay_from \"{value}\" is not a time. Use HH:MM. Ignored.",
+        "level": "announcement_level \"{value}\" should be info, warn or crit. Using info.",
+        "staffUnknown": "\"{value}\" isn't on the staff list, so the number is ignored. Use the nickname exactly as it appears on the staff view.",
+        "staffPhone": "\"{value}\" in เบอร์พี่กลุ่ม doesn't look like a phone number. Ignored.",
+        "staffNoPhone": "No phone number yet for: {value}.",
+        "staffTab": "Couldn't read staff phone numbers from the จัดกลุ่ม tab. Check the tab name, and that row 1 still has the พี่กลุ่ม and เบอร์พี่กลุ่ม headers. The schedule still synced."
+      }
+    },
+    "staff": {
+      "synced": "Sheet synced at {time}",
+      "builtIn": "Not synced: showing the built-in schedule",
+      "onTime": "No delay set",
+      "delayFrom": "Delay +{n} min from {time}",
+      "delayAll": "Delay +{n} min all day",
+      "openSync": "Sync page",
+      "openHelp": "Help"
+    },
+    "control": {
+      "pageTitle": "Live control",
+      "lead": "Everything participants see on the camp page comes from two tabs in the Google Sheet: Live Control for delays and announcements, and Live AP for the schedule. This page shows what's set right now and explains each setting.",
+      "now": "Right now",
+      "empty": "(empty)",
+      "preview": "How the announcement looks on the live page",
+      "howTitle": "How to change something",
+      "step1": "Open the planning Google Sheet and go to the Live Control tab (or Live AP for the schedule).",
+      "step2": "Edit the cells in row 2. Leave the header row and the tab names exactly as they are.",
+      "step3": "Press Sync now on this page. Phones pick it up within 30 seconds. If nobody presses it, the site picks up changes by itself within about a minute.",
+      "fieldsTitle": "Live Control settings",
+      "allowed": "Allowed:",
+      "example": "Example:",
+      "field": {
+        "delay_minutes": {
+          "what": "Pushes items back by this many minutes and shows a running-late notice. Only applies on the day it is set.",
+          "allowed": "a whole number of minutes. 0 means on time; a negative number means early.",
+          "example": "15"
+        },
+        "delay_from": {
+          "what": "The time the delay starts from. Items before this time keep their original times.",
+          "allowed": "a time as HH:MM, or empty to shift the whole day.",
+          "example": "12:30"
+        },
+        "announcement_th": {
+          "what": "Announcement text in Thai. It pops up on every phone and stays as a card at the top of the live page.",
+          "allowed": "any text, or empty for no announcement.",
+          "example": "หมอกลงหนา งดเดินไปผานกแอ่น รวมที่ห้องประชุมวังกวาง 05:00"
+        },
+        "announcement_en": {
+          "what": "The same announcement in English, for international students. If it's empty, the Thai text is shown instead.",
+          "allowed": "any text, or empty.",
+          "example": "Thick fog: no walk to Pha Nok Aen. Meet in the Wang Kwang hall at 05:00."
+        },
+        "announcement_level": {
+          "what": "How strongly the announcement is shown.",
+          "allowed": "info, warn or crit (lowercase). Anything else counts as info.",
+          "example": "warn"
+        }
+      },
+      "levelsTitle": "announcement_level options",
+      "levelInfo": "pink, labelled Announcement. General news.",
+      "levelWarn": "amber, labelled Heads up. A change people need to act on.",
+      "levelCrit": "red, labelled Urgent. Bus about to leave, safety, anything that can't wait.",
+      "recipesTitle": "Common situations",
+      "recipe": {
+        "late": {
+          "name": "Running 20 minutes late on the climb",
+          "set": "delay_minutes = 20\ndelay_from = 14:00",
+          "result": "Everything from 14:00 moves back 20 minutes and the camp page says you're running late."
+        },
+        "rain": {
+          "name": "Fog or rain, change of plan",
+          "set": "announcement_th = (Thai text)\nannouncement_en = (English text)\nannouncement_level = warn",
+          "result": "An amber popup on every phone, then a card at the top of the live page."
+        },
+        "urgent": {
+          "name": "Roll call now",
+          "set": "announcement_th = (Thai text)\nannouncement_level = crit",
+          "result": "A red Urgent popup. Use it sparingly so it keeps its weight."
+        },
+        "clear": {
+          "name": "Back to normal",
+          "set": "delay_minutes = 0\ndelay_from = (empty)\nannouncement_th = (empty)\nannouncement_en = (empty)\nannouncement_level = info",
+          "result": "No notice, no popup, original times."
+        }
+      },
+      "staffTitle": "Staff phone numbers",
+      "staffLead": "Staff phone numbers are not shown on the camp page yet. The sync still reads the two columns below from the จัดกลุ่ม tab, and keeps a number only for a nickname on the staff list, which is empty for now.",
+      "staffColName": "Group leader nickname, spelled as on the staff view.",
+      "staffColPhone": "Their phone number, like 081-234-5678.",
+      "apTitle": "Live AP columns",
+      "apLead": "One row per schedule item. Extra columns you add for yourselves are ignored, and so are other tabs.",
+      "ap": {
+        "day": {
+          "name": "day",
+          "what": "d0 (15 Dec, Chula) to d5 (20 Dec, the way down)."
+        },
+        "start": {
+          "name": "start / end",
+          "what": "Times as HH:MM. Leave end empty for a moment in time, like the bus leaving."
+        },
+        "type": {
+          "name": "type",
+          "what": "What kind of item it is; this sets its colour. See the list below."
+        },
+        "staff_only": {
+          "name": "staff_only",
+          "what": "TRUE to show the row on the staff view only."
+        },
+        "text": {
+          "name": "title / detail / place _th _en",
+          "what": "The text shown on the page. If the English cell is empty, the Thai one is used."
+        },
+        "warning": {
+          "name": "warning_th / warning_en",
+          "what": "A highlighted warning on that item, like a trail closing time."
+        },
+        "owner": {
+          "name": "owner / kit",
+          "what": "Who runs it and what to bring. Staff view only."
+        },
+        "staff_note": {
+          "name": "staff_note",
+          "what": "A note for staff on that item, like a head count. Staff view only."
+        }
+      },
+      "typesTitle": "type values",
+      "kind": {
+        "meet": "Gather, roll call or boarding",
+        "travel": "On the bus, or the bus leaves (a moment, no end time)",
+        "climb": "Walking up or down the mountain",
+        "walk": "Walking a trail on the plateau",
+        "shoot": "Shooting",
+        "meal": "Meal",
+        "rest": "Free time or rest",
+        "activity": "Club activity (ice break, Walk Rally, ceremony)",
+        "talk": "Lecture",
+        "staff": "Staff only, like a meeting",
+        "end": "End of the day"
+      },
+      "gotchasTitle": "Things that break it",
+      "gotcha1": "Renaming the tabs. They must stay exactly Live AP and Live Control.",
+      "gotcha2": "Typing notes under row 2 in Live Control. Google can blank out a column that mixes numbers and text, which silently resets delay_minutes. Use a cell note (right-click, Insert note) instead.",
+      "gotcha3": "A typo in type, day or a time. That row is skipped and listed on the sync page; the rest keeps working.",
+      "gotcha4": "Turning off link sharing on the sheet. The live page keeps showing the last good copy, and the sync page shows an error.",
+      "syncDetails": "Sync details"
+    },
+    "announce": {
+      "info": "Announcement",
+      "warn": "Heads up",
+      "crit": "Urgent",
+      "ok": "Got it",
+      "dontShow": "Don't show this again"
+    },
+    "live": {
+      "staffView": "Staff view"
+    },
+    "contacts": {
+      "pageTitle": "Staff contacts"
+    }
   }
 }

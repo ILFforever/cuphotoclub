@@ -134,7 +134,11 @@ export default defineNuxtConfig({
     '/events/oneday-2026/contacts': { swr: 120 },
     '/th/events/oneday-2026': { swr: 30 },
     '/th/events/oneday-2026/live': { swr: 30 },
-    '/th/events/oneday-2026/contacts': { swr: 120 }
+    '/th/events/oneday-2026/contacts': { swr: 120 },
+    // Phu Kradueng camp 2026 (temporary), for the same reason. The page
+    // refetches the AP on mount and every 30 s; staff pages stay uncached.
+    '/events/phukradueng-2026': { swr: 30 },
+    '/th/events/phukradueng-2026': { swr: 30 }
   },
 
   // Private (server-only) config.
@@ -145,6 +149,9 @@ export default defineNuxtConfig({
     // the workbook also holds participant data, so the ID must never be
     // committed or moved under `public`.
     onedaySheetId: '',
+    // Same for the temporary /events/phukradueng-2026 camp app
+    // (server/utils/campSheet.ts), from NUXT_CAMP_SHEET_ID. Never commit it.
+    campSheetId: '',
     oauth: {
       google: { clientId: '', clientSecret: '' }
     },

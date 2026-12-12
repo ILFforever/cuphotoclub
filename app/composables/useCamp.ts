@@ -1,0 +1,186 @@
+import type { CampAp, CampDay, CampItem, CampPhase, CampTheme } from '~~/shared/camp2026'
+import {
+  CAMP_DAYS, CAMP_DAY_KEYS, bangkokNow, campDayOf, campPhase, campTheme, fromMinutes, toMinutes
+} from '~~/shared/camp2026'
+
+// Shared by the temporary /events/phukradueng-2026 pages.
+
+const POLL_MS = 30_000
+const CLOCK_MS = 15_000
+const RED_KEY = 'camp2026-red'
+
+// The live AP, refreshed on mount, every 30 s and whenever the tab comes back
+// into view. The mount refresh matters: the pages are edge-cached (swr in
+// nuxt.config.ts), so the AP baked into the HTML can be a little old. On the
+// mountain the fetch often fails; useFetch then keeps the last data it had,
+// and the service worker answers from its cache.
+export function useCampAp() {
+  // The server render reads the stored copy only (see the ap route).
+  const res = useFetch<CampAp>('/api/events/phukradueng-2026/ap', {
+    key: 'camp-ap',
+    query: import.meta.server ? { ssr: '1' } : undefined
+  })
+  if (import.meta.client) {
+    let timer: ReturnType<typeof setInterval> | undefined
+    const onVisible = () => { if (document.visibilityState === 'visible') res.refresh() }
+    onMounted(() => {
+      res.refresh()
+      timer = setInterval(() => res.refresh(), POLL_MS)
+      document.addEventListener('visibilitychange', onVisible)
+    })
+    onBeforeUnmount(() => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    })
+  }
+  return res
+}
+
+// Dev only: `?at=2026-12-17T05:10` starts the clock at that Bangkok time, so
+// any moment of any phase can be previewed. Ignored in production builds.
+function devStartAt(): number | null {
+  if (!import.meta.dev) return null
+  const raw = useRoute().query.at
+  const m = typeof raw === 'string' ? raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/) : null
+  if (!m) return null
+  return Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!) - 7 * 3600_000
+}
+
+// Epoch ms, seeded from the server render so hydration matches, then ticking.
+export function useCampClock() {
+  const startAt = devStartAt()
+  const offset = startAt == null ? 0 : startAt - Date.now()
+  const now = useState('camp-now', () => Date.now() + offset)
+  if (import.meta.client) {
+    let timer: ReturnType<typeof setInterval> | undefined
+    onMounted(() => {
+      now.value = Date.now() + offset
+      timer = setInterval(() => { now.value = Date.now() + offset }, CLOCK_MS)
+    })
+    onBeforeUnmount(() => clearInterval(timer))
+  }
+  return now
+}
+
+// Colours follow the light on the plateau (day, dusk, dark). Red mode is the
+// camper's own switch for night shooting, kept on this phone only.
+export function useCampTheme(now: Ref<number>) {
+  const red = useState('camp-red', () => false)
+  if (import.meta.client) {
+    onMounted(() => {
+      try { red.value = localStorage.getItem(RED_KEY) === '1' } catch { /* off */ }
+    })
+  }
+  function toggleRed() {
+    red.value = !red.value
+    try { localStorage.setItem(RED_KEY, red.value ? '1' : '0') } catch { /* this visit only */ }
+  }
+  const time = computed<CampTheme>(() => campTheme(bangkokNow(now.value).minutes))
+  const theme = computed<CampTheme | 'red'>(() => (red.value ? 'red' : time.value))
+  return { theme, red, toggleRed }
+}
+
+export function useCampPhase(now: Ref<number>) {
+  return computed<CampPhase>(() => campPhase(now.value))
+}
+
+export type CampLang = 'th' | 'en'
+export type CampStatus = 'done' | 'now' | 'upcoming'
+
+export interface CampView extends CampItem {
+  key: string
+  startMin: number
+  endMin: number
+  shownStart: string
+  shownEnd: string | null
+  delayed: boolean
+  text: { title: string, detail: string, place: string, warning: string }
+  status: CampStatus
+}
+
+export interface CampDayView {
+  day: CampDay
+  relation: 'past' | 'today' | 'future'
+  nowMin: number
+  delayMinutes: number
+  items: CampView[]
+  current: CampView | null
+  next: CampView | null
+  ended: boolean
+}
+
+// Which day the schedule opens on: today if it's a camp day, else the
+// nearest one.
+export function defaultCampDay(at: number): CampDay {
+  const today = bangkokNow(at).date
+  const day = campDayOf(today)
+  if (day) return day
+  return today < CAMP_DAYS.d0.date ? 'd0' : 'd5'
+}
+
+export function nextCampDay(day: CampDay): CampDay | null {
+  return CAMP_DAY_KEYS[CAMP_DAY_KEYS.indexOf(day) + 1] ?? null
+}
+
+export function buildCampDay(
+  ap: CampAp,
+  day: CampDay,
+  opts: { at: number, lang: CampLang, staff: boolean }
+): CampDayView {
+  const { lang, staff } = opts
+  const now = bangkokNow(opts.at)
+  const date = CAMP_DAYS[day].date
+  const relation = date < now.date ? 'past' : date > now.date ? 'future' : 'today'
+  const nowMin = relation === 'past' ? 24 * 60 : relation === 'future' ? -1 : now.minutes
+
+  // A delay set in the sheet only applies on the day it's set for: today.
+  const ctl = ap.control
+  const delay = relation === 'today' ? ctl.delayMinutes : 0
+  const delayFrom = ctl.delayFrom ? toMinutes(ctl.delayFrom) : -1
+
+  const pick = (b: { th: string, en: string }) => b[lang] || b.th
+
+  const items: CampView[] = ap.items
+    .filter(i => i.day === day && (staff || !i.staffOnly))
+    .map((i, idx) => {
+      const rawStart = toMinutes(i.start)
+      const rawEnd = i.end ? toMinutes(i.end) : rawStart
+      const shift = delay && rawStart >= delayFrom ? delay : 0
+      return {
+        ...i,
+        key: `${day}-${idx}`,
+        startMin: rawStart + shift,
+        endMin: rawEnd + shift,
+        shownStart: fromMinutes(rawStart + shift),
+        shownEnd: i.end ? fromMinutes(rawEnd + shift) : null,
+        delayed: shift !== 0,
+        text: { title: pick(i.title), detail: pick(i.detail), place: pick(i.place), warning: pick(i.warning) },
+        status: 'upcoming' as CampStatus
+      }
+    })
+    .sort((a, b) => a.startMin - b.startMin)
+
+  // Rows can overlap (a lecture inside a longer block); the latest one to
+  // start is the one happening now.
+  let current: CampView | null = null
+  for (const i of items) if (i.end && i.startMin <= nowMin && nowMin < i.endMin) current = i
+  const next = items.find(i => i.startMin > nowMin) ?? null
+  for (const i of items) {
+    if (i === current) i.status = 'now'
+    else if ((i.end ? i.endMin : i.startMin + 1) <= nowMin) i.status = 'done'
+  }
+  const ended = !current && !next && items.length > 0 && relation !== 'future'
+
+  return { day, relation, nowMin, delayMinutes: delay, items, current, next, ended }
+}
+
+// Minutes as "in 12 min" or "in 2 h 5 min".
+export function campIn(t: (k: string, p?: Record<string, unknown>) => string, minutes: number): string {
+  if (minutes < 60) return t('camp.app.inMin', { n: minutes })
+  return t('camp.app.inHours', { h: Math.floor(minutes / 60), m: minutes % 60 })
+}
+
+// Google Maps search for the park. A search, not coordinates, so it can't
+// point at the wrong spot.
+export const CAMP_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query='
+  + encodeURIComponent('อุทยานแห่งชาติภูกระดึง')
