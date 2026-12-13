@@ -22,6 +22,16 @@ export interface EventSite {
 
 export const EVENT_SITES: EventSite[] = [
   {
+    slug: 'phukradueng-2026',
+    path: '/events/phukradueng-2026',
+    title: 'camp.title',
+    description: 'events.phukradueng.lead',
+    dateLabel: 'events.phukradueng.dates',
+    location: 'events.phukradueng.location',
+    coverSrc: '/events/phukradueng-2026/cover.jpg',
+    status: 'upcoming'
+  },
+  {
     slug: 'oneday-2026',
     path: '/events/oneday-2026',
     title: 'oneday.info.pageTitle',
