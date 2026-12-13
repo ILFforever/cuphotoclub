@@ -1,0 +1,32 @@
+name: Uptime check
+
+# Every 5 minutes (GitHub may run it a few minutes late) request the live site.
+# If it is down the run FAILS, and GitHub emails the repo owner about the failed run.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request the site
+        run: |
+          fail=0
+          for url in https://cuphotoclub.com/ https://cuphotoclub.com/api/home; do
+            ok=0
+            # 3 tries, so one network blip does not raise an alert
+            for i in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)
+              echo "$url try $i: $code"
+              [ "$code" = "200" ] && { ok=1; break; }
+              sleep 15
+            done
+            [ "$ok" = 1 ] || { echo "::error::$url is down (last status $code)"; fail=1; }
+          done
+          exit $fail
