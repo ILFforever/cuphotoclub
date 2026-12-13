@@ -38,10 +38,14 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
               -o ServerAliveInterval=30 "deploy@$DEPLOY_HOST"
 
-      - name: Check the live site
+      - name: Check the site on the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
+          # Straight to the server: Cloudflare answers GitHub's runners with a 403.
           for i in 1 2 3 4 5; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://cuphotoclub.com/ || true)
+            code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 \
+              --resolve "cuphotoclub.com:443:$DEPLOY_HOST" https://cuphotoclub.com/ || true)
             echo "attempt $i: $code"
             [ "$code" = "200" ] && exit 0
             sleep 10

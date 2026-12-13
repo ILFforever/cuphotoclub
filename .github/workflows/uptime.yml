@@ -1,7 +1,12 @@
 name: Uptime check
 
-# Every 5 minutes (GitHub may run it a few minutes late) request the live site.
+# Every 5 minutes (GitHub may run it a few minutes late) request the site on the server.
 # If it is down the run FAILS, and GitHub emails the repo owner about the failed run.
+#
+# GitHub's runners get a 403 from Cloudflare's bot protection, so the check goes straight
+# to the server (--resolve skips DNS and Cloudflare; -k because the server holds a
+# Cloudflare Origin certificate, which only Cloudflare trusts). It covers the VM, Caddy
+# and the site. A Cloudflare-side outage is not covered here.
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -14,19 +19,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
-      - name: Request the site
+      - name: Request the site on the server
         run: |
           fail=0
-          for url in https://cuphotoclub.com/ https://cuphotoclub.com/api/home; do
+          for path in / /api/home; do
             ok=0
             # 3 tries, so one network blip does not raise an alert
             for i in 1 2 3; do
-              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)
-              echo "$url try $i: $code"
+              code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 \
+                --resolve "cuphotoclub.com:443:$DEPLOY_HOST" "https://cuphotoclub.com$path" || true)
+              echo "$path try $i: $code"
               [ "$code" = "200" ] && { ok=1; break; }
               sleep 15
             done
-            [ "$ok" = 1 ] || { echo "::error::$url is down (last status $code)"; fail=1; }
+            [ "$ok" = 1 ] || { echo "::error::cuphotoclub.com$path is down on the server (last status $code)"; fail=1; }
           done
           exit $fail
