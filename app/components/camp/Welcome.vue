@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// First visit: a welcome over the cover photo, then a nickname and a group,
+// First visit: a welcome over the cover photo, then a nickname and a group 1–5 (staff pick their group too),
 // kept on this phone only (no camper list is published). Skip keeps it empty.
 // It also asks whether to show the mascot stickers (on unless turned off).
 import { CAMP_COVERS, CAMP_DEPART, CAMP_GROUPS } from '~~/shared/camp2026'
@@ -13,7 +13,7 @@ const other = computed(() => (locale.value === 'th' ? 'en' : 'th'))
 
 const cover = CAMP_COVERS.prep[0]!
 const name = ref(props.initial?.name ?? '')
-const group = ref<number | 'staff' | null>(props.initial?.group ?? null)
+const group = ref<number | null>(props.initial?.group ?? null)
 const showStickers = ref(props.stickers)
 const trimmed = computed(() => name.value.trim().slice(0, 40))
 const departs = computed(() => t('camp.app.departs', {
@@ -69,7 +69,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
           <legend class="wel__k">{{ t('camp.app.welcome.group') }}</legend>
           <div class="wel__chips">
             <button
-              v-for="g in [...CAMP_GROUPS, 'staff' as const]"
+              v-for="g in CAMP_GROUPS"
               :key="g"
               type="button"
               class="wel__chip"
@@ -77,7 +77,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
               :aria-pressed="group === g"
               @click="group = group === g ? null : g"
             >
-              {{ g === 'staff' ? t('camp.app.welcome.staff') : g }}
+              {{ g }}
             </button>
           </div>
         </fieldset>
@@ -179,7 +179,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
   background: rgba(12, 12, 10, 0.72);
 }
 .wel__field input:focus { outline: none; border-color: #E8186E; }
-.wel__chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.wel__chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .wel__chip {
   min-height: 48px;
   border: 1px solid rgba(245, 244, 240, 0.2);

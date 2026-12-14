@@ -188,7 +188,7 @@ export const CAMP_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query='
 // Who this phone belongs to: a nickname and a group, picked on the welcome
 // screen and kept on this phone only. Nothing is sent anywhere.
 const ME_KEY = 'camp2026-me'
-export interface CampMe { name: string, group: number | 'staff' | null }
+export interface CampMe { name: string, group: number | null }
 
 export function useCampMe() {
   const me = useState<CampMe | null>('camp-me', () => null)
@@ -198,7 +198,7 @@ export function useCampMe() {
       if (ready.value) return
       try {
         const raw = JSON.parse(localStorage.getItem(ME_KEY) || 'null')
-        if (raw && typeof raw.name === 'string') me.value = { name: raw.name.slice(0, 40), group: raw.group ?? null }
+        if (raw && typeof raw.name === 'string') me.value = { name: raw.name.slice(0, 40), group: typeof raw.group === 'number' ? raw.group : null }
       } catch { /* none yet */ }
       ready.value = true
     })

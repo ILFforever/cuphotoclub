@@ -14,7 +14,6 @@ const group = computed(() => (typeof props.me?.group === 'number' ? props.me.gro
 const meText = computed(() => {
   const me = props.me
   if (!me?.name) return t('camp.app.youNone')
-  if (me.group === 'staff') return t('camp.app.meStaff', { name: me.name })
   return me.group ? t('camp.app.meLine', { name: me.name, group: me.group }) : me.name
 })
 const chev = 'm6 9 6 6 6-6'

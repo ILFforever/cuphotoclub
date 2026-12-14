@@ -33,9 +33,7 @@ const meLine = computed(() => {
   const parts: string[] = []
   const me = props.me
   if (me?.name) {
-    parts.push(me.group === 'staff'
-      ? t('camp.app.meStaff', { name: me.name })
-      : me.group ? t('camp.app.meLine', { name: me.name, group: me.group }) : me.name)
+    parts.push(me.group ? t('camp.app.meLine', { name: me.name, group: me.group }) : me.name)
   }
   parts.push(t('camp.app.day', { n: CAMP_DAYS[day.value].n }))
   parts.push(campDateLabel(date.value, props.lang, { weekday: 'long', day: 'numeric', month: 'short' }))
