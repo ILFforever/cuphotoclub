@@ -144,19 +144,19 @@ const TAB_ICON: Record<Tab, string> = {
         <p class="night__name">{{ t('camp.app.placeName') }}</p>
         <p class="r-meta">{{ dayLine }} · <span class="num">{{ clock }}</span></p>
       </div>
-      <CampTools :red="red" @toggle-red="toggleRed" />
+      <CampTools :red="red" />
     </header>
-    <CampHero v-else-if="phase === 'after'" set="dusk" :label="t('camp.app.club')" :height="260" :lang="lang" :red="red" @toggle-red="toggleRed">
+    <CampHero v-else-if="phase === 'after'" set="dusk" :label="t('camp.app.club')" :height="260" :lang="lang" :red="red">
       <h1 class="hero-t">{{ t('camp.app.recapHeading') }}</h1>
       <p class="hero-s">{{ t('camp.app.recapLine') }}</p>
       <template #edge><CampSticker name="thanks" :h="91" class="edge-stk edge-stk--thanks" /></template>
     </CampHero>
-    <CampHero v-else-if="tab === 'prep'" set="prep" :label="t('camp.app.club')" :height="300" :lang="lang" :red="red" @toggle-red="toggleRed">
+    <CampHero v-else-if="tab === 'prep'" set="prep" :label="t('camp.app.club')" :height="300" :lang="lang" :red="red">
       <p class="hero-k">{{ t('camp.app.campLine') }}</p>
       <h1 class="hero-t hero-t--big">{{ t('camp.app.placeName') }}</h1>
       <p class="hero-soon"><span>{{ prepSoon }}</span><span class="hero-s">{{ departs }}</span></p>
     </CampHero>
-    <CampHero v-else-if="tab === 'today'" :set="theme === 'red' ? 'dark' : theme" :label="heroLabel" :height="176" :lang="lang" :red="red" @toggle-red="toggleRed">
+    <CampHero v-else-if="tab === 'today'" :set="theme === 'red' ? 'dark' : theme" :label="heroLabel" :height="176" :lang="lang" :red="red">
       <h1 class="hero-t">{{ t('camp.app.placeName') }}</h1>
       <p v-if="sunsetLine" class="hero-s hero-s--strong">{{ sunsetLine }}</p>
       <p v-else class="hero-s">{{ dayLine }} · <span class="num">{{ clock }}</span></p>
@@ -165,7 +165,7 @@ const TAB_ICON: Record<Tab, string> = {
         <CampSticker v-else name="stars" :h="72" class="edge-stk" />
       </template>
     </CampHero>
-    <CampPageHead v-else :title="pageTitle" :red="red" @toggle-red="toggleRed" />
+    <CampPageHead v-else :title="pageTitle" :red="red" />
 
     <p v-if="staff" class="staffbar r-sub">
       {{ t('camp.app.staffBanner') }}

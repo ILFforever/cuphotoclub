@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // The plain header for screens without a cover photo: a serif title and the tools.
 const props = defineProps<{ title: string, red: boolean }>()
-const emit = defineEmits<{ 'toggle-red': [] }>()
 </script>
 
 <template>
   <header class="head">
     <h1 class="head__title">{{ props.title }}</h1>
-    <CampTools :red="props.red" @toggle-red="emit('toggle-red')" />
+    <CampTools :red="props.red" />
   </header>
 </template>
 

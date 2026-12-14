@@ -6,7 +6,6 @@ import type { CampTheme } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
 
 const props = defineProps<{ set: 'prep' | CampTheme, label: string, height: number, lang: CampLang, red: boolean }>()
-const emit = defineEmits<{ 'toggle-red': [] }>()
 const cover = useCampCover(toRef(props, 'set'))
 </script>
 
@@ -24,7 +23,7 @@ const cover = useCampCover(toRef(props, 'set'))
       <div class="hero__shade" aria-hidden="true" />
       <div class="hero__top">
         <p class="hero__label">{{ props.label }}</p>
-        <CampTools :red="props.red" on-photo @toggle-red="emit('toggle-red')" />
+        <CampTools :red="props.red" on-photo />
       </div>
       <div class="hero__bottom"><slot /></div>
     </header>

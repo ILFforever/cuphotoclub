@@ -8,6 +8,7 @@ import {
 const POLL_MS = 30_000
 const CLOCK_MS = 15_000
 const RED_KEY = 'camp2026-red'
+const MODE_KEY = 'camp2026-mode'
 
 // The live AP, refreshed on mount, every 30 s and whenever the tab comes back
 // into view. The mount refresh matters: the pages are edge-cached (swr in
@@ -62,22 +63,32 @@ export function useCampClock() {
   return now
 }
 
-// Colours follow the light on the plateau (day, dusk, dark). Red mode is the
-// camper's own switch for night shooting, kept on this phone only.
+// Colours follow the light on the plateau (day, dusk, dark) unless the camper
+// picks one from the moon menu. Red is for night shooting. The pick stays on
+// this phone only.
+export type CampMode = 'auto' | CampTheme | 'red'
+export const CAMP_MODES: CampMode[] = ['auto', 'day', 'dusk', 'dark', 'red']
+
 export function useCampTheme(now: Ref<number>) {
-  const red = useState('camp-red', () => false)
+  const mode = useState<CampMode>('camp-mode', () => 'auto')
   if (import.meta.client) {
     onMounted(() => {
-      try { red.value = localStorage.getItem(RED_KEY) === '1' } catch { /* off */ }
+      try {
+        const saved = localStorage.getItem(MODE_KEY) as CampMode | null
+        if (saved && CAMP_MODES.includes(saved)) mode.value = saved
+        else if (localStorage.getItem(RED_KEY) === '1') mode.value = 'red'
+      } catch { /* auto */ }
     })
   }
-  function toggleRed() {
-    red.value = !red.value
-    try { localStorage.setItem(RED_KEY, red.value ? '1' : '0') } catch { /* this visit only */ }
+  function setMode(m: CampMode) {
+    mode.value = m
+    try { localStorage.setItem(MODE_KEY, m) } catch { /* this visit only */ }
   }
+  function toggleRed() { setMode(mode.value === 'red' ? 'auto' : 'red') }
   const time = computed<CampTheme>(() => campTheme(bangkokNow(now.value).minutes))
-  const theme = computed<CampTheme | 'red'>(() => (red.value ? 'red' : time.value))
-  return { theme, red, toggleRed }
+  const theme = computed<CampTheme | 'red'>(() => (mode.value === 'auto' ? time.value : mode.value))
+  const red = computed(() => mode.value === 'red')
+  return { theme, red, toggleRed, mode, setMode, time }
 }
 
 export function useCampPhase(now: Ref<number>) {
