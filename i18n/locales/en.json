@@ -1776,7 +1776,7 @@
       "meet": "Registration from {time}, under Mahamakut Building, Chula",
       "packTitle": "What to pack",
       "packCount": "{n}/{total}",
-      "packNote": "Ticks stay on this phone only.",
+      "packMust": "Must have",
       "onTopTitle": "On the plateau",
       "costsTitle": "What you pay for",
       "firstDayTitle": "Day 0 at Chula",

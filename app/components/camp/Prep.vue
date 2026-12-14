@@ -4,7 +4,7 @@
 // countdown and departure time are in the header (App). Packing ticks stay on
 // this phone.
 import type { CampAp } from '~~/shared/camp2026'
-import { CAMP_COSTS, CAMP_D0_MAP, CAMP_DAYS, CAMP_ON_TOP, CAMP_PACKING } from '~~/shared/camp2026'
+import { CAMP_COSTS, CAMP_D0_EMBED, CAMP_D0_MAP, CAMP_DAYS, CAMP_ON_TOP, CAMP_PACKING } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
 
 const props = defineProps<{ ap: CampAp, now: number, lang: CampLang }>()
@@ -12,6 +12,22 @@ const { t } = useI18n()
 
 const PACK_KEY = 'camp2026-packed'
 const mapUrl = CAMP_D0_MAP
+
+// With a connection the card shows Google's own map of the meeting point; the
+// drawn map stays underneath for offline use and while Google's map loads.
+const online = ref(false)
+const mapReady = ref(false)
+const embed = computed(() => `${CAMP_D0_EMBED}&hl=${props.lang}`)
+function onNet() { online.value = navigator.onLine; if (!online.value) mapReady.value = false }
+onMounted(() => {
+  onNet()
+  window.addEventListener('online', onNet)
+  window.addEventListener('offline', onNet)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('online', onNet)
+  window.removeEventListener('offline', onNet)
+})
 
 // Day 0 rows come from the live AP, so a change in the sheet shows here.
 const d0 = computed(() => buildCampDay(props.ap, 'd0', { at: props.now, lang: props.lang, staff: false }).items)
@@ -25,7 +41,11 @@ function toggle(id: string) {
   packed.value = packed.value.includes(id) ? packed.value.filter(x => x !== id) : [...packed.value, id]
   try { localStorage.setItem(PACK_KEY, JSON.stringify(packed.value)) } catch { /* this visit only */ }
 }
-const packedCount = computed(() => CAMP_PACKING.filter(p => packed.value.includes(p.id)).length)
+const allPack = CAMP_PACKING.flatMap(g => g.items)
+const packedCount = computed(() => allPack.filter(p => packed.value.includes(p.id)).length)
+const groupDone = (g: typeof CAMP_PACKING[number]) => g.items.filter(p => packed.value.includes(p.id)).length
+const packTab = ref(CAMP_PACKING[0]!.id)
+const packGroup = computed(() => CAMP_PACKING.find(g => g.id === packTab.value) ?? CAMP_PACKING[0]!)
 const chev = 'm6 9 6 6 6-6'
 </script>
 
@@ -39,24 +59,46 @@ const chev = 'm6 9 6 6 6-6'
     <section class="pack" aria-labelledby="prep-pack">
       <div class="pack__head">
         <h3 id="prep-pack" class="r-lbl">{{ t('camp.app.packTitle') }}</h3>
-        <span class="r-sec num">{{ t('camp.app.packCount', { n: packedCount, total: CAMP_PACKING.length }) }}</span>
+        <span class="r-sec num">{{ t('camp.app.packCount', { n: packedCount, total: allPack.length }) }}</span>
       </div>
-      <ul class="rows">
-        <li v-for="p in CAMP_PACKING" :key="p.id">
+      <div class="pack__tabs" role="tablist" :aria-label="t('camp.app.packTitle')">
+        <button
+          v-for="g in CAMP_PACKING"
+          :id="`pack-tab-${g.id}`"
+          :key="g.id"
+          type="button"
+          role="tab"
+          class="pack__tab"
+          :class="{ 'is-on': packTab === g.id, 'is-done': groupDone(g) === g.items.length }"
+          :aria-selected="packTab === g.id"
+          aria-controls="pack-panel"
+          @click="packTab = g.id"
+        >
+          <span class="pack__tab-t">{{ g.label[lang] }}</span>
+          <span class="pack__tab-n num">{{ groupDone(g) }}/{{ g.items.length }}</span>
+        </button>
+      </div>
+      <ul id="pack-panel" class="rows" role="tabpanel" :aria-labelledby="`pack-tab-${packGroup.id}`">
+        <li v-for="p in packGroup.items" :key="p.id">
           <label class="pack__item">
             <input type="checkbox" :checked="packed.includes(p.id)" @change="toggle(p.id)">
-            <span>{{ p.label[lang] }}<span class="r-sub pack__hint">{{ p.hint[lang] }}</span></span>
+            <span>
+              {{ p.label[lang] }}<span v-if="p.must" class="pack__must">{{ t('camp.app.packMust') }}</span>
+              <span v-if="p.hint" class="r-sub pack__hint">{{ p.hint[lang] }}</span>
+            </span>
           </label>
         </li>
       </ul>
-      <p class="r-sub pack__note">{{ t('camp.app.packNote') }} · {{ t('camp.app.install') }}</p>
+      <p class="r-sub pack__note">{{ t('camp.app.install') }}</p>
     </section>
 
     <section class="d0" aria-labelledby="prep-d0">
       <h3 id="prep-d0" class="r-lbl">{{ d0Title }}</h3>
       <div class="stk-shelf"><CampSticker name="susu" :h="64" class="stk-susu" /></div>
-      <a class="mapcard" :href="mapUrl" target="_blank" rel="noopener" :aria-label="t('camp.app.meetPlaceAria')">
-        <svg class="mapcard__map" viewBox="0 0 358 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <div class="mapcard">
+        <div class="mapcard__map">
+        <a class="mapcard__draw" :href="mapUrl" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+        <svg class="mapcard__svg" viewBox="0 0 358 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <rect x="0" y="0" width="358" height="132" class="m-bg" />
           <rect x="-10" y="40" width="380" height="14" class="m-road" />
           <rect x="232" y="-10" width="12" height="160" class="m-road" />
@@ -76,14 +118,27 @@ const chev = 'm6 9 6 6 6-6'
           <path d="M134 82c0-8.3 6.3-14 14-14s14 5.7 14 14c0 10-14 22-14 22s-14-12-14-22z" class="m-pin" transform="translate(-14 -22)" />
           <circle cx="134" cy="60" r="4.5" fill="#FFFFFF" />
         </svg>
-        <span class="mapcard__foot">
+        </a>
+        <iframe
+          v-if="online"
+          :key="embed"
+          class="mapcard__frame"
+          :class="{ 'is-ready': mapReady }"
+          :src="embed"
+          :title="t('camp.app.meetPlaceAria')"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          @load="mapReady = true"
+        />
+        </div>
+        <a class="mapcard__foot" :href="mapUrl" target="_blank" rel="noopener" :aria-label="t('camp.app.meetPlaceAria')">
           <span class="mapcard__t">
             <span class="mapcard__name">{{ t('camp.app.meetPlace') }}</span>
             <span class="r-sub">{{ t('camp.app.meetPlaceSub') }}</span>
           </span>
           <span class="mapcard__btn">{{ t('camp.app.openMap') }}</span>
-        </span>
-      </a>
+        </a>
+      </div>
       <dl class="d0__rows">
         <div v-for="i in d0" :key="i.key" class="d0__row">
           <dt class="num">{{ i.shownStart }}</dt>
@@ -131,6 +186,35 @@ const chev = 'm6 9 6 6 6-6'
 .pack__item { display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 6px 0; cursor: pointer; }
 .pack__item input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--ink); }
 .pack__hint { display: block; }
+.pack__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; }
+.pack__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 52px;
+  padding: 6px 4px;
+  border: 1px solid var(--tool-line);
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.pack__tab-t { font-size: 14px; font-weight: 500; line-height: 1.3; }
+.pack__tab-n { font-size: 12px; color: var(--sub); }
+.pack__tab.is-on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.pack__tab.is-on .pack__tab-n { color: inherit; opacity: 0.8; }
+.pack__tab.is-done:not(.is-on) .pack__tab-n { color: var(--ink); }
+.pack__must {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--sub);
+  vertical-align: 0.1em;
+}
 .pack__item:has(input:checked) > span { color: var(--sub); }
 .pack__note { margin-top: 4px; }
 .d0 { padding: 16px; border-top: 8px solid var(--band); }
@@ -143,14 +227,28 @@ const chev = 'm6 9 6 6 6-6'
   text-decoration: none;
   color: var(--ink) !important;
 }
-.mapcard__map { display: block; width: 100%; height: 132px; }
+.mapcard__map { position: relative; height: 180px; }
+.mapcard__draw { display: block; height: 100%; }
+.mapcard__svg { display: block; width: 100%; height: 100%; }
+.mapcard__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.mapcard__frame.is-ready { opacity: 1; }
+/* Red mode keeps the screen dark for night shooting, so Google's bright map stays off. */
+:global(.camp--red) .mapcard__frame { display: none; }
 .m-bg { fill: color-mix(in srgb, var(--ink) 6%, var(--bg)); }
 .m-road { fill: var(--bg); }
 .m-bl { fill: color-mix(in srgb, var(--ink) 11%, var(--bg)); }
 .m-bl--here { fill: color-mix(in srgb, var(--ink) 16%, var(--bg)); }
 .m-green { fill: color-mix(in srgb, var(--trail) 18%, var(--bg)); }
 .m-pin { fill: var(--fill); }
-.mapcard__foot { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px; }
+.mapcard__foot { color: var(--ink) !important; text-decoration: none; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px; }
 .mapcard__t { flex: 1; min-width: 0; }
 .mapcard__name { display: block; font-weight: 500; }
 .mapcard__t .r-sub { display: block; }

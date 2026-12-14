@@ -233,6 +233,8 @@ export const CAMP_COVERS: Record<'prep' | CampTheme, CampCover[]> = {
 
 // Day 0 meeting point, as the club shared it.
 export const CAMP_D0_MAP = 'https://maps.app.goo.gl/hu7fALX3KZUyTCw26'
+// Google's keyless embed of the same point (Mahamakut Building, Chula).
+export const CAMP_D0_EMBED = 'https://maps.google.com/maps?q=13.7359345,100.5307224&z=17&output=embed'
 
 // Groups at camp (Walk Rally rotates five groups through five stations).
 export const CAMP_GROUPS = [1, 2, 3, 4, 5]
@@ -471,13 +473,64 @@ export const CAMP_PARK_HOURS: { name: Bi, hours: string }[] = [
 
 // ── Before camp ─────────────────────────────────────────────────────────────
 
-export const CAMP_PACKING: { id: string, label: Bi, hint: Bi }[] = [
-  { id: 'headlamp', label: b('ไฟฉายคาดหัว', 'Headlamp'), hint: b('ทางเดินบนภูไม่มีไฟ', 'No lights on the trails') },
-  { id: 'jacket', label: b('เสื้อกันหนาว', 'Warm jacket'), hint: b('กลางคืน 0–10°C', 'Nights are 0–10°C') },
-  { id: 'sd', label: b('SD card', 'SD card'), hint: b('สำหรับกล้อง Fujifilm ของกลุ่ม', 'For your group\'s Fujifilm camera') },
-  { id: 'power', label: b('พาวเวอร์แบงก์', 'Power bank'), hint: b('ตัดไฟ 22:00 ทุกคืน', 'Power is off from 22:00') },
-  { id: 'cash', label: b('เงินสด', 'Cash'), hint: b('ร้านบนภูรับโอนด้วย แต่ควรมีเงินสด', 'Shops take transfers, but carry some cash') },
-  { id: 'stamp', label: b('สมุดสะสมแสตมป์อุทยาน', 'National park stamp book'), hint: b('ถ้ามี', 'If you have one') }
+// The club's packing checklist poster, in its four groups. Starred items on
+// the poster are marked must. Ids of the first list are kept so ticks stay.
+export interface CampPackItem { id: string, label: Bi, hint?: Bi, must?: boolean }
+export const CAMP_PACKING: { id: string, label: Bi, items: CampPackItem[] }[] = [
+  {
+    id: 'wear',
+    label: b('เสื้อผ้า', 'Clothes'),
+    items: [
+      { id: 'tops', label: b('เสื้อสำหรับ 6 วัน', 'Tops for 6 days') },
+      { id: 'pants', label: b('กางเกงสำหรับ 6 วัน', 'Trousers for 6 days'), hint: b('แนะนำขายาว', 'Long ones are best') },
+      { id: 'jacket', label: b('เสื้อกันหนาว', 'Warm jacket'), hint: b('กลางคืน 0–10°C', 'Nights are 0–10°C'), must: true },
+      { id: 'raincoat', label: b('เสื้อกันฝน', 'Raincoat') },
+      { id: 'shoes', label: b('รองเท้าเดินป่า', 'Hiking shoes'), hint: b('ใส่สบาย เดินนานได้ พื้นไม่ลื่น', 'Comfortable for long walks, with non-slip soles') },
+      { id: 'sandals', label: b('รองเท้าแตะ', 'Sandals') },
+      { id: 'socks', label: b('ถุงเท้า', 'Socks'), hint: b('แนะนำแบบยาว กันทาก', 'Long ones keep leeches off') }
+    ]
+  },
+  {
+    id: 'hike',
+    label: b('เดินป่า', 'Hiking'),
+    items: [
+      { id: 'bag', label: b('เป้ใส่ของ', 'Backpack') },
+      { id: 'hat', label: b('หมวกกันแดด', 'Sun hat') },
+      { id: 'umbrella', label: b('ร่ม', 'Umbrella') },
+      { id: 'headlamp', label: b('ไฟฉาย', 'Torch'), hint: b('ไฟจากมือถือสว่างไม่พอ', 'A phone light isn\'t bright enough'), must: true },
+      { id: 'meds', label: b('ยากันยุงและยาประจำตัว', 'Mosquito repellent and your own medicine') },
+      { id: 'leech', label: b('สเปรย์กันทาก', 'Leech spray') },
+      { id: 'pole', label: b('ไม้เท้าเดินป่า', 'Walking pole'), hint: b('ไม่จำเป็น ก่อนเดินขึ้นมีไม้ไผ่ให้', 'Optional: bamboo sticks are handed out before the climb') }
+    ]
+  },
+  {
+    id: 'wash',
+    label: b('อาบน้ำ', 'Washing'),
+    items: [
+      { id: 'towel', label: b('ผ้าเช็ดตัว ผ้าเช็ดผม', 'Towels') },
+      { id: 'soap', label: b('สบู่หรือครีมอาบน้ำ', 'Soap or body wash') },
+      { id: 'shampoo', label: b('ยาสระผม', 'Shampoo') },
+      { id: 'paste', label: b('ยาสีฟัน', 'Toothpaste') },
+      { id: 'brush', label: b('แปรงสีฟัน', 'Toothbrush') },
+      { id: 'face', label: b('โฟมล้างหน้า', 'Face wash') },
+      { id: 'skin', label: b('สกินแคร์ เครื่องสำอาง', 'Skincare and makeup') },
+      { id: 'bags', label: b('ถุงพลาสติกใส่ผ้าชื้น', 'Plastic bags for damp clothes'), hint: b('ข้างบนชื้นมาก ตากผ้ากลางคืนไม่แห้ง', 'It\'s damp up top, and clothes don\'t dry overnight') }
+    ]
+  },
+  {
+    id: 'other',
+    label: b('อื่น ๆ', 'Other'),
+    items: [
+      { id: 'power', label: b('พาวเวอร์แบงก์', 'Power bank'), hint: b('ตัดไฟ 22:00 ทุกคืน', 'Power is off from 22:00'), must: true },
+      { id: 'cables', label: b('สายชาร์จ', 'Charging cables') },
+      { id: 'bottle', label: b('กระติกน้ำหรือขวดน้ำ', 'Water bottle') },
+      { id: 'camera', label: b('กล้อง', 'Camera') },
+      { id: 'tripod', label: b('ขาตั้งกล้อง', 'Tripod') },
+      { id: 'sd', label: b('SD card', 'SD card'), hint: b('สำหรับกล้อง Fujifilm ของกลุ่ม', 'For your group\'s Fujifilm camera') },
+      { id: 'cash', label: b('เงินสด', 'Cash'), hint: b('พกติดตัวไว้ราว 1,000 บาท', 'Keep about 1,000 baht on you') },
+      { id: 'stamp', label: b('สมุดสะสมแสตมป์อุทยาน', 'National park stamp book'), hint: b('ถ้ามี', 'If you have one') }
+    ]
+  }
 ]
 
 export const CAMP_ON_TOP: { label: Bi, value: Bi }[] = [
