@@ -46,6 +46,22 @@ const packedCount = computed(() => allPack.filter(p => packed.value.includes(p.i
 const groupDone = (g: typeof CAMP_PACKING[number]) => g.items.filter(p => packed.value.includes(p.id)).length
 const packTab = ref(CAMP_PACKING[0]!.id)
 const packGroup = computed(() => CAMP_PACKING.find(g => g.id === packTab.value) ?? CAMP_PACKING[0]!)
+const allPacked = computed(() => packedCount.value === allPack.length)
+
+// A short burst when the last item is ticked (not on load, not in red mode or
+// with reduced motion; the CSS handles those two).
+const burst = ref(false)
+const BURST = Array.from({ length: 12 }, (_, i) => i)
+let burstTimer: ReturnType<typeof setTimeout> | undefined
+watch(packedCount, (n, before) => {
+  if (n === allPack.length && before < allPack.length) {
+    burst.value = false
+    requestAnimationFrame(() => { burst.value = true })
+    clearTimeout(burstTimer)
+    burstTimer = setTimeout(() => { burst.value = false }, 1400)
+  }
+})
+onBeforeUnmount(() => clearTimeout(burstTimer))
 const chev = 'm6 9 6 6 6-6'
 </script>
 
@@ -59,7 +75,12 @@ const chev = 'm6 9 6 6 6-6'
     <section class="pack" aria-labelledby="prep-pack">
       <div class="pack__head">
         <h3 id="prep-pack" class="r-lbl">{{ t('camp.app.packTitle') }}</h3>
-        <span class="r-sec num">{{ t('camp.app.packCount', { n: packedCount, total: allPack.length }) }}</span>
+        <span class="pack__count r-sec num" :class="{ 'is-all': allPacked }">
+          {{ t('camp.app.packCount', { n: packedCount, total: allPack.length }) }}
+          <span v-if="burst" class="pack__burst" aria-hidden="true">
+            <i v-for="i in BURST" :key="i" :style="{ '--a': `${i * 30}deg` }" />
+          </span>
+        </span>
       </div>
       <div class="pack__tabs" role="tablist" :aria-label="t('camp.app.packTitle')">
         <button
@@ -81,14 +102,20 @@ const chev = 'm6 9 6 6 6-6'
       <ul id="pack-panel" class="rows" role="tabpanel" :aria-labelledby="`pack-tab-${packGroup.id}`">
         <li v-for="p in packGroup.items" :key="p.id">
           <label class="pack__item">
-            <input type="checkbox" :checked="packed.includes(p.id)" @change="toggle(p.id)">
-            <span>
-              {{ p.label[lang] }}<span v-if="p.must" class="pack__must">{{ t('camp.app.packMust') }}</span>
+            <input type="checkbox" class="pack__box" :checked="packed.includes(p.id)" @change="toggle(p.id)">
+            <span class="pack__mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5.5 12.5l4 4 9-9" /></svg>
+            </span>
+            <span class="pack__txt">
+              <span class="pack__label">{{ p.label[lang] }}</span><span v-if="p.must" class="pack__must">{{ t('camp.app.packMust') }}</span>
               <span v-if="p.hint" class="r-sub pack__hint">{{ p.hint[lang] }}</span>
             </span>
           </label>
         </li>
       </ul>
+      <Transition name="pack-done">
+        <p v-if="allPacked" class="pack__done" role="status">{{ t('camp.app.packDone') }}</p>
+      </Transition>
       <p class="r-sub pack__note">{{ t('camp.app.install') }}</p>
     </section>
 
@@ -184,7 +211,60 @@ const chev = 'm6 9 6 6 6-6'
 .pack__head { display: flex; justify-content: space-between; align-items: baseline; }
 .pack .rows > li:last-child { border-bottom: 0; }
 .pack__item { display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 6px 0; cursor: pointer; }
-.pack__item input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--ink); }
+.pack__item { position: relative; }
+/* The real checkbox stays for keyboards and screen readers, drawn over by .pack__mark. */
+.pack__box { position: absolute; left: 0; width: 22px; height: 22px; margin: 0; opacity: 0; }
+.pack__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--sub);
+  border-radius: 6px;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.pack__mark svg { width: 16px; height: 16px; fill: none; stroke: var(--on-fill); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pack__mark path { stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset 0.25s ease 0.05s; }
+.pack__box:checked + .pack__mark { background: var(--fill); border-color: var(--fill); animation: pack-pop 0.3s ease; }
+.pack__box:checked + .pack__mark path { stroke-dashoffset: 0; }
+.pack__box:focus-visible + .pack__mark { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pack__txt { transition: color 0.25s ease; }
+/* The strike draws across the item name, left to right. */
+.pack__label {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0 1.5px;
+  transition: background-size 0.35s ease;
+}
+.pack__box:checked ~ .pack__txt { color: var(--sub); }
+.pack__box:checked ~ .pack__txt .pack__label { background-size: 100% 1.5px; }
+@keyframes pack-pop { 50% { transform: scale(1.15); } }
+.pack__count { position: relative; transition: color 0.3s ease; }
+.pack__count.is-all { color: var(--accent); font-weight: 500; }
+.pack__burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.pack__burst i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--fill);
+  animation: pack-burst 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.pack__burst i:nth-child(3n) { background: var(--accent); width: 4px; height: 4px; margin: -2px; }
+@keyframes pack-burst {
+  0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(-34px) scale(0.4); opacity: 0; }
+}
+.pack__done { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--now-bg); color: var(--accent); font-weight: 500; }
+.pack-done-enter-active { transition: opacity 0.35s ease, transform 0.35s ease; }
+.pack-done-enter-from { opacity: 0; transform: translateY(6px); }
+/* Red mode keeps the screen still and dim; so does reduced motion. */
+.camp--red .pack__burst { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pack__burst { display: none; }
+  .pack__mark, .pack__mark path, .pack__label, .pack__txt { transition: none; }
+  .pack__box:checked + .pack__mark { animation: none; }
+}
 .pack__hint { display: block; }
 .pack__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; }
 .pack__tab {
@@ -215,7 +295,6 @@ const chev = 'm6 9 6 6 6-6'
   color: var(--sub);
   vertical-align: 0.1em;
 }
-.pack__item:has(input:checked) > span { color: var(--sub); }
 .pack__note { margin-top: 4px; }
 .d0 { padding: 16px; border-top: 8px solid var(--band); }
 .mapcard {

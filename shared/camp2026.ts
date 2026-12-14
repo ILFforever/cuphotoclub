@@ -483,7 +483,7 @@ export const CAMP_PACKING: { id: string, label: Bi, items: CampPackItem[] }[] = 
     items: [
       { id: 'tops', label: b('เสื้อสำหรับ 6 วัน', 'Tops for 6 days') },
       { id: 'pants', label: b('กางเกงสำหรับ 6 วัน', 'Trousers for 6 days'), hint: b('แนะนำขายาว', 'Long ones are best') },
-      { id: 'jacket', label: b('เสื้อกันหนาว', 'Warm jacket'), hint: b('กลางคืน 0–10°C', 'Nights are 0–10°C'), must: true },
+      { id: 'jacket', label: b('เสื้อกันหนาว', 'Warm jacket'), hint: b('กลางคืนราว 10–15°C', 'Nights around 10–15°C'), must: true },
       { id: 'raincoat', label: b('เสื้อกันฝน', 'Raincoat') },
       { id: 'shoes', label: b('รองเท้าเดินป่า', 'Hiking shoes'), hint: b('ใส่สบาย เดินนานได้ พื้นไม่ลื่น', 'Comfortable for long walks, with non-slip soles') },
       { id: 'sandals', label: b('รองเท้าแตะ', 'Sandals') },
@@ -535,7 +535,7 @@ export const CAMP_PACKING: { id: string, label: Bi, items: CampPackItem[] }[] = 
 
 export const CAMP_ON_TOP: { label: Bi, value: Bi }[] = [
   { label: b('ที่พัก', 'Lodging'), value: b('บ้านเทียนน้ำ', 'Thian Nam house') },
-  { label: b('อากาศ', 'Weather'), value: b('กลางคืน 0–10°C หมอกบ่อย', 'Nights 0–10°C, often foggy') },
+  { label: b('อากาศ', 'Weather'), value: b('กลางคืนราว 10–15°C หมอกบ่อย', 'Nights around 10–15°C, often foggy') },
   { label: b('ห้องน้ำ', 'Bathrooms'), value: b('ใช้ร่วมกัน น้ำเย็นมาก มีเครื่องทำน้ำอุ่นหยอดเหรียญ', 'Shared, very cold water, coin-operated heaters') },
   { label: b('ไฟฟ้า', 'Power'), value: b('ถึง 22:00 ทุกคืน', 'Until 22:00 every night') },
   { label: b('สัญญาณ', 'Signal'), value: b('ใช้ได้ส่วนใหญ่ อ่อนมากตามเส้นทางผา', 'Fine mostly, very weak on the cliff route') },

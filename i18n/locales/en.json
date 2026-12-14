@@ -1777,6 +1777,7 @@
       "packTitle": "What to pack",
       "packCount": "{n}/{total}",
       "packMust": "Must have",
+      "packDone": "All packed. Ready for the mountain.",
       "onTopTitle": "On the plateau",
       "costsTitle": "What you pay for",
       "firstDayTitle": "Day 0 at Chula",
@@ -1822,7 +1823,7 @@
         "The trails have no lights. Keep your headlamp with you from the afternoon on.",
         "Keep back from cliff edges, above all in fog.",
         "Wild elephants and boar live here. Give them space and don't feed anything.",
-        "Nights drop to 0–10°C. Keep a warm layer in your bag."
+        "Nights are around 10–15°C. Keep a warm layer in your bag."
       ],
       "redMode": "Red mode",
       "redModeOn": "Turn off red mode",
@@ -1857,7 +1858,7 @@
       "meetPlaceSub": "Faculty of Science, Chula · meeting point",
       "meetPlaceAria": "Meeting point: Mahamakut Building, Faculty of Science, Chula. Opens in Google Maps",
       "openMap": "Open map",
-      "onTopSummary": "Thian Nam house · nights 0–10°C · power until 22:00",
+      "onTopSummary": "Thian Nam house · nights 10–15°C · power until 22:00",
       "costsSummary": "Food on the mountain is from the club · porters 30 baht/kg",
       "offlineOk": "Works without signal",
       "sunset": "Sunset {time}",
