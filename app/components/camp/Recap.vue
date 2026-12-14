@@ -42,7 +42,7 @@ const showSchedule = ref(false)
 /* Stickers: "thank you" hangs off the cover photo (App.vue), so the lead
    wraps around it; "see ya" stands on the schedule row's top rule. */
 .lead::before { content: ''; float: right; width: 76px; height: 34px; }
-:global(.camp--nostick) .lead::before, :global(.camp--red) .lead::before { display: none; }
+.camp--nostick .lead::before, .camp--red .lead::before { display: none; }
 .recap__after { position: relative; }
 .recap__link { border-top: 1px solid var(--line) !important; }
 .recap__stk { position: absolute; right: 6px; bottom: calc(100% - 3px); }

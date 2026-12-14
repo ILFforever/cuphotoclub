@@ -96,7 +96,7 @@ const PATH = 'M8 80 C40 79 70 72 100 62 C135 50 165 36 190 26 C202 21 210 19 217
 .climb svg { display: block; width: 100%; height: auto; max-width: 420px; overflow: visible; }
 /* Room above the drawing for the mascot when the dot is near the top. */
 .climb { padding-top: 34px; }
-:global(.camp--nostick) .climb, :global(.camp--red) .climb { padding-top: 0; }
+.camp--nostick .climb, .camp--red .climb { padding-top: 0; }
 .climb__fill { fill: var(--trail-bg); }
 .climb__base { stroke: var(--trail-line); stroke-width: 1; }
 .climb__track { fill: none; stroke: var(--trail-line); stroke-width: 3; stroke-linecap: round; }

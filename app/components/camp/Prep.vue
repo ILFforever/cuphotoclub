@@ -241,7 +241,7 @@ const chev = 'm6 9 6 6 6-6'
 }
 .mapcard__frame.is-ready { opacity: 1; }
 /* Red mode keeps the screen dark for night shooting, so Google's bright map stays off. */
-:global(.camp--red) .mapcard__frame { display: none; }
+.camp--red .mapcard__frame { display: none; }
 .m-bg { fill: color-mix(in srgb, var(--ink) 6%, var(--bg)); }
 .m-road { fill: var(--bg); }
 .m-bl { fill: color-mix(in srgb, var(--ink) 11%, var(--bg)); }
