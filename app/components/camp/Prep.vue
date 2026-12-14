@@ -203,7 +203,7 @@ const chev = 'm6 9 6 6 6-6'
 }
 .pack__tab-t { font-size: 14px; font-weight: 500; line-height: 1.3; }
 .pack__tab-n { font-size: 12px; color: var(--sub); }
-.pack__tab.is-on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.pack__tab.is-on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
 .pack__tab.is-on .pack__tab-n { color: inherit; opacity: 0.8; }
 .pack__tab.is-done:not(.is-on) .pack__tab-n { color: var(--ink); }
 .pack__must {
