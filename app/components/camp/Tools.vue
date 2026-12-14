@@ -16,6 +16,17 @@ const { mode, setMode, time } = useCampTheme(now)
 const open = ref(false)
 const moon = ref<HTMLElement | null>(null)
 const btn = ref<HTMLButtonElement | null>(null)
+// Fixed to the screen so the cover photo's edge never clips it.
+const pos = ref({ top: 0, right: 0 })
+
+function toggle() {
+  if (!open.value && btn.value) {
+    const r = btn.value.getBoundingClientRect()
+    pos.value = { top: Math.round(r.bottom + 8), right: Math.round(window.innerWidth - r.right) }
+  }
+  open.value = !open.value
+}
+function close() { open.value = false }
 
 function pick(m: CampMode) {
   setMode(m)
@@ -36,9 +47,13 @@ watch(open, (v) => {
   if (v) {
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', close, { passive: true })
+    window.addEventListener('resize', close)
   } else {
     document.removeEventListener('pointerdown', onDown)
     document.removeEventListener('keydown', onKey)
+    window.removeEventListener('scroll', close)
+    window.removeEventListener('resize', close)
   }
 })
 onBeforeUnmount(() => { open.value = false })
@@ -58,13 +73,13 @@ onBeforeUnmount(() => { open.value = false })
         aria-haspopup="true"
         :aria-expanded="open"
         :aria-label="t('camp.app.themeMenu')"
-        @click="open = !open"
+        @click="toggle"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
         <span v-if="props.red">{{ t('camp.app.redOnLabel') }}</span>
       </button>
       <Transition name="menu">
-        <div v-if="open" class="menu" role="menu" :aria-label="t('camp.app.themeMenu')">
+        <div v-if="open" class="menu" role="menu" :style="{ top: `${pos.top}px`, right: `${pos.right}px` }" :aria-label="t('camp.app.themeMenu')">
           <p class="menu__h">{{ t('camp.app.themeMenu') }}</p>
           <button
             v-for="m in CAMP_MODES"
@@ -123,11 +138,9 @@ onBeforeUnmount(() => { open.value = false })
 
 .moon { position: relative; }
 .menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  position: fixed;
   z-index: 60;
-  width: 248px;
+  width: 264px;
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 14px;
