@@ -31,6 +31,8 @@ export function competitionPrefix(competitionId: string, participantId: string, 
 export function normalizePhone(input: string) {
   let digits = String(input || '').replace(/\D/g, '')
   if (digits.startsWith('66') && digits.length === 11) digits = `0${digits.slice(2)}`
+  // A Thai mobile whose leading 0 a spreadsheet dropped (955488539).
+  if (digits.length === 9 && /^[689]/.test(digits)) digits = `0${digits}`
   return digits.length >= 9 && digits.length <= 15 ? digits : ''
 }
 

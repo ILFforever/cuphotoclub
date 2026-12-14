@@ -1402,7 +1402,7 @@
     "podiumPlacesOption": "Top {n}",
     "podiumPlacesHint": "How many places the reveal announces. Tied photos share a place, so one place can hold several photos.",
     "attendees": "Attendees",
-    "rosterHint": "Paste rows from a spreadsheet, or pick a CSV: name, phone, group (group is optional). Importing again updates people by phone number and never duplicates anyone.",
+    "rosterHint": "Paste rows from a spreadsheet, or pick a CSV: name, phone, group (group is optional). You can also paste a whole sheet with its header row: the nickname, own phone and group columns are picked out and the rest is ignored. Importing again updates people by phone number and never duplicates anyone.",
     "rosterPlaceholder": "Somchai Jaidee, 081-234-5678, Group 3",
     "chooseCsv": "Choose CSV",
     "importRoster": "Import",
