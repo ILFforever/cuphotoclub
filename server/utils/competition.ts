@@ -337,6 +337,7 @@ export async function removeVote(competition: Competition, participant: Competit
 
 export interface CompetitionResult {
   id: string
+  number: number
   questionId: string
   title: string | null
   participantId: string
@@ -389,12 +390,14 @@ export async function computeResults(competition: Competition): Promise<Competit
 
   const usePublic = attendeesVote(competition)
   const useJudges = judgesVote(competition)
+  const numbers = entryNumbers(entries)
   const scored = entries.map((entry) => {
     const tally = byEntry.get(entry.id) ?? { attendee: 0, judge: 0 }
     const score = (usePublic ? tally.attendee * competition.publicWeight : 0)
       + (useJudges ? tally.judge * competition.judgeWeight : 0)
     return {
       id: entry.id,
+      number: numbers.get(entry.id) ?? 0,
       questionId: entry.questionId || '',
       title: entry.title,
       participantId: entry.participantId,
@@ -420,6 +423,23 @@ export async function computeResults(competition: Competition): Promise<Competit
       : place
   })
   return scored
+}
+
+// Each photo's number within its question: 1, 2, 3… in the order the photos
+// arrived. Unlike the voter shuffle it is the same for everyone, so a number
+// read off the room screen finds the same photo on every phone.
+export function entryNumbers(rows: Array<{ id: string, questionId: string | null, createdAt: Date | number | null }>) {
+  const time = (value: Date | number | null) => (value instanceof Date ? value.getTime() : Number(value ?? 0))
+  const sorted = [...rows].sort((a, b) => time(a.createdAt) - time(b.createdAt) || a.id.localeCompare(b.id))
+  const next = new Map<string, number>()
+  const numbers = new Map<string, number>()
+  for (const row of sorted) {
+    const key = row.questionId ?? ''
+    const n = (next.get(key) ?? 0) + 1
+    next.set(key, n)
+    numbers.set(row.id, n)
+  }
+  return numbers
 }
 
 // Deterministic per-voter shuffle, so each person sees a stable order across

@@ -13,15 +13,18 @@ export default defineEventHandler(async (event) => {
       id: schema.competitionEntries.id,
       title: schema.competitionEntries.title,
       questionId: schema.competitionEntries.questionId,
-      participantId: schema.competitionEntries.participantId
+      participantId: schema.competitionEntries.participantId,
+      createdAt: schema.competitionEntries.createdAt
     })
     .from(schema.competitionEntries)
     .where(eq(schema.competitionEntries.competitionId, competition.id))
 
+  const numbers = entryNumbers(rows)
   setHeader(event, 'Cache-Control', 'private, no-store')
   return {
     entries: voterOrder(rows, participant.id).map(row => ({
       id: row.id,
+      number: numbers.get(row.id) ?? 0,
       title: row.title,
       questionId: row.questionId,
       mine: row.participantId === participant.id,
