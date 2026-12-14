@@ -9,15 +9,17 @@
 //   • scripts, styles and fonts: cache first, refreshed in the background
 // To take it down, delete this file; browsers drop a worker whose script 404s.
 
-const CACHE = 'camp2026-v1'
+const CACHE = 'camp2026-v2'
 const AP = '/api/events/phukradueng-2026/ap'
 const NETWORK_TIMEOUT_MS = 4000
+// Cover photos change with the time of day, so keep all of them for the plateau.
+const COVERS = [1, 2, 3, 4].map(n => `/events/phukradueng-2026/camp-cover-${n}.jpg`)
 
 self.addEventListener('install', (event) => {
   const page = new URL(self.registration.scope).pathname
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll([page, AP]))
+      .then(cache => cache.addAll([page, AP]).then(() => cache.addAll(COVERS).catch(() => {})))
       .catch(() => {})
       .then(() => self.skipWaiting())
   )

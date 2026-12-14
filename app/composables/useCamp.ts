@@ -1,6 +1,6 @@
 import type { CampAp, CampDay, CampItem, CampPhase, CampTheme } from '~~/shared/camp2026'
 import {
-  CAMP_DAYS, CAMP_DAY_KEYS, bangkokNow, campDayOf, campPhase, campTheme, fromMinutes, toMinutes
+  CAMP_COVERS, CAMP_DAYS, CAMP_DAY_KEYS, bangkokNow, campDayOf, campPhase, campTheme, fromMinutes, toMinutes
 } from '~~/shared/camp2026'
 
 // Shared by the temporary /events/phukradueng-2026 pages.
@@ -184,3 +184,48 @@ export function campIn(t: (k: string, p?: Record<string, unknown>) => string, mi
 // point at the wrong spot.
 export const CAMP_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query='
   + encodeURIComponent('อุทยานแห่งชาติภูกระดึง')
+
+// Who this phone belongs to: a nickname and a group, picked on the welcome
+// screen and kept on this phone only. Nothing is sent anywhere.
+const ME_KEY = 'camp2026-me'
+export interface CampMe { name: string, group: number | 'staff' | null }
+
+export function useCampMe() {
+  const me = useState<CampMe | null>('camp-me', () => null)
+  const ready = useState('camp-me-ready', () => false)
+  if (import.meta.client) {
+    onMounted(() => {
+      if (ready.value) return
+      try {
+        const raw = JSON.parse(localStorage.getItem(ME_KEY) || 'null')
+        if (raw && typeof raw.name === 'string') me.value = { name: raw.name.slice(0, 40), group: raw.group ?? null }
+      } catch { /* none yet */ }
+      ready.value = true
+    })
+  }
+  function save(next: CampMe | null) {
+    me.value = next
+    try {
+      if (next) localStorage.setItem(ME_KEY, JSON.stringify(next))
+      else localStorage.removeItem(ME_KEY)
+    } catch { /* this visit only */ }
+  }
+  return { me, ready, save }
+}
+
+// A cover photo for the time of day. The server render takes the first of the
+// set; the phone then picks one at random, so each visit can differ.
+export function useCampCover(set: Ref<keyof typeof CAMP_COVERS>) {
+  const seed = useState('camp-cover-seed', () => 0)
+  if (import.meta.client) onMounted(() => { if (!seed.value) seed.value = 1 + Math.floor(Math.random() * 1000) })
+  return computed(() => {
+    const list = CAMP_COVERS[set.value]
+    return list[seed.value % list.length]!
+  })
+}
+
+// "Tue 15 Dec" in the page's language.
+export function campDateLabel(date: string, lang: CampLang, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) {
+  return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { ...opts, timeZone: 'UTC' })
+    .format(new Date(`${date}T00:00:00Z`))
+}

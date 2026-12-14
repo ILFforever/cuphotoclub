@@ -1,28 +1,21 @@
 <script setup lang="ts">
-// Before the bus leaves: how long to go, what to pack, what the mountain is
-// like and what campers pay for. Packing ticks stay on this phone.
+// Before the bus leaves: what to pack, Day 0 at Chula with the meeting point,
+// and (folded) what the mountain is like and what campers pay for. The cover,
+// countdown and departure time are in the header (App). Packing ticks stay on
+// this phone.
 import type { CampAp } from '~~/shared/camp2026'
-import { CAMP_COSTS, CAMP_DEPART, CAMP_ON_TOP, CAMP_PACKING, bangkokNow } from '~~/shared/camp2026'
+import { CAMP_COSTS, CAMP_D0_MAP, CAMP_DAYS, CAMP_ON_TOP, CAMP_PACKING } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
 
 const props = defineProps<{ ap: CampAp, now: number, lang: CampLang }>()
 const { t } = useI18n()
 
 const PACK_KEY = 'camp2026-packed'
+const mapUrl = CAMP_D0_MAP
 
-const countdown = computed(() => {
-  const today = bangkokNow(props.now).date
-  const days = Math.round((Date.parse(`${CAMP_DEPART.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
-  if (days <= 0) return t('camp.app.countdownToday', { time: CAMP_DEPART.time })
-  if (days === 1) return t('camp.app.countdownOne')
-  return t('camp.app.countdownDays', { n: days })
-})
-
-// Registration time comes from the live AP, so a change in the sheet shows here.
-const registration = computed(() => {
-  const d0 = buildCampDay(props.ap, 'd0', { at: props.now, lang: props.lang, staff: false })
-  return d0.items.find(i => i.kind === 'meet') ?? d0.items[0] ?? null
-})
+// Day 0 rows come from the live AP, so a change in the sheet shows here.
+const d0 = computed(() => buildCampDay(props.ap, 'd0', { at: props.now, lang: props.lang, staff: false }).items)
+const d0Title = computed(() => t('camp.app.d0Title', { date: campDateLabel(CAMP_DAYS.d0.date, props.lang) }))
 
 const packed = ref<string[]>([])
 onMounted(() => {
@@ -33,64 +26,149 @@ function toggle(id: string) {
   try { localStorage.setItem(PACK_KEY, JSON.stringify(packed.value)) } catch { /* this visit only */ }
 }
 const packedCount = computed(() => CAMP_PACKING.filter(p => packed.value.includes(p.id)).length)
+const chev = 'm6 9 6 6 6-6'
 </script>
 
 <template>
   <div>
-    <section class="band">
-      <p class="k">{{ t('camp.app.dates') }} · {{ t('camp.app.place') }}</p>
-      <h1 class="count">{{ countdown }}</h1>
-      <p v-if="registration">{{ t('camp.app.meet', { time: registration.shownStart }) }}</p>
-      <p class="sub note">{{ t('camp.app.install') }}</p>
-    </section>
+    <h2 class="sec-h prep-h">{{ t('camp.app.tabs.prep') }}</h2>
 
-    <section class="band">
-      <div class="pair">
-        <h2 class="h">{{ t('camp.app.packTitle') }}</h2>
-        <p class="sub num">{{ t('camp.app.packCount', { n: packedCount, total: CAMP_PACKING.length }) }}</p>
+    <section class="pack" aria-labelledby="prep-pack">
+      <div class="pack__head">
+        <h3 id="prep-pack" class="r-lbl">{{ t('camp.app.packTitle') }}</h3>
+        <span class="r-sec num">{{ t('camp.app.packCount', { n: packedCount, total: CAMP_PACKING.length }) }}</span>
       </div>
-      <ul class="list">
+      <ul class="rows">
         <li v-for="p in CAMP_PACKING" :key="p.id">
-          <label class="pack">
+          <label class="pack__item">
             <input type="checkbox" :checked="packed.includes(p.id)" @change="toggle(p.id)">
-            <span>
-              <span class="pack__label">{{ p.label[lang] }}</span>
-              <span class="sub pack__hint">{{ p.hint[lang] }}</span>
-            </span>
+            <span>{{ p.label[lang] }}<span class="r-sub pack__hint">{{ p.hint[lang] }}</span></span>
           </label>
         </li>
       </ul>
-      <p class="sub">{{ t('camp.app.packNote') }}</p>
+      <p class="r-sub pack__note">{{ t('camp.app.packNote') }} · {{ t('camp.app.install') }}</p>
     </section>
 
-    <section class="band">
-      <h2 class="h">{{ t('camp.app.onTopTitle') }}</h2>
-      <ul class="list">
-        <li v-for="r in CAMP_ON_TOP" :key="r.label.en" class="pair">
-          <span>{{ r.label[lang] }}</span>
-          <span>{{ r.value[lang] }}</span>
-        </li>
-      </ul>
+    <section class="d0" aria-labelledby="prep-d0">
+      <h3 id="prep-d0" class="r-lbl">{{ d0Title }}</h3>
+      <a class="mapcard" :href="mapUrl" target="_blank" rel="noopener" :aria-label="t('camp.app.meetPlaceAria')">
+        <svg class="mapcard__map" viewBox="0 0 358 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect x="0" y="0" width="358" height="132" class="m-bg" />
+          <rect x="-10" y="40" width="380" height="14" class="m-road" />
+          <rect x="232" y="-10" width="12" height="160" class="m-road" />
+          <rect x="-10" y="112" width="250" height="8" class="m-road" />
+          <rect x="96" y="54" width="7" height="80" class="m-road" />
+          <rect x="18" y="6" width="70" height="26" rx="2" class="m-bl" />
+          <rect x="104" y="8" width="54" height="24" rx="2" class="m-bl" />
+          <rect x="168" y="4" width="54" height="30" rx="2" class="m-bl" />
+          <rect x="254" y="8" width="90" height="26" rx="2" class="m-bl" />
+          <rect x="14" y="62" width="72" height="42" rx="2" class="m-bl" />
+          <rect x="112" y="62" width="44" height="42" rx="2" class="m-bl m-bl--here" />
+          <rect x="166" y="66" width="56" height="38" rx="2" class="m-bl" />
+          <rect x="254" y="62" width="90" height="56" rx="2" class="m-bl" />
+          <ellipse cx="200" cy="56" rx="14" ry="5" class="m-green" />
+          <circle cx="70" cy="118" r="10" class="m-green" />
+          <circle cx="300" cy="120" r="9" class="m-green" />
+          <path d="M134 82c0-8.3 6.3-14 14-14s14 5.7 14 14c0 10-14 22-14 22s-14-12-14-22z" class="m-pin" transform="translate(-14 -22)" />
+          <circle cx="134" cy="60" r="4.5" fill="#FFFFFF" />
+        </svg>
+        <span class="mapcard__foot">
+          <span class="mapcard__t">
+            <span class="mapcard__name">{{ t('camp.app.meetPlace') }}</span>
+            <span class="r-sub">{{ t('camp.app.meetPlaceSub') }}</span>
+          </span>
+          <span class="mapcard__btn">{{ t('camp.app.openMap') }}</span>
+        </span>
+      </a>
+      <dl class="d0__rows">
+        <div v-for="i in d0" :key="i.key" class="d0__row">
+          <dt class="num">{{ i.shownStart }}</dt>
+          <dd>
+            {{ i.text.title }}<template v-if="i.shownEnd"> {{ t('camp.app.until', { time: i.shownEnd }) }}</template>
+            <span v-if="i.text.place" class="r-sec d0__sub">{{ i.text.place }}</span>
+            <span v-if="i.text.detail" class="r-sec d0__sub">{{ i.text.detail }}</span>
+          </dd>
+        </div>
+      </dl>
     </section>
 
-    <section class="band">
-      <h2 class="h">{{ t('camp.app.costsTitle') }}</h2>
-      <ul class="list">
-        <li v-for="r in CAMP_COSTS" :key="r.label.en" class="pair">
-          <span>{{ r.label[lang] }}</span>
-          <span>{{ r.value[lang] }}</span>
-        </li>
-      </ul>
-    </section>
+    <details class="fold prep-fold">
+      <summary>
+        <span><b>{{ t('camp.app.onTopTitle') }}</b><span class="r-sec">{{ t('camp.app.onTopSummary') }}</span></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
+      </summary>
+      <dl class="fold__body facts">
+        <div v-for="r in CAMP_ON_TOP" :key="r.label.en"><dt>{{ r.label[lang] }}</dt><dd>{{ r.value[lang] }}</dd></div>
+      </dl>
+    </details>
+    <details class="fold prep-fold prep-fold--next">
+      <summary>
+        <span><b>{{ t('camp.app.costsTitle') }}</b><span class="r-sec">{{ t('camp.app.costsSummary') }}</span></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
+      </summary>
+      <dl class="fold__body facts">
+        <div v-for="r in CAMP_COSTS" :key="r.label.en"><dt>{{ r.label[lang] }}</dt><dd>{{ r.value[lang] }}</dd></div>
+      </dl>
+    </details>
   </div>
 </template>
 
 <style scoped>
-.count { font-size: 1.7rem; font-weight: 600; line-height: 1.25; margin: 0.2rem 0 0.4rem; }
-.note { margin-top: 0.6rem; }
-.pack { display: flex; gap: 0.8rem; align-items: flex-start; min-height: 44px; cursor: pointer; }
-.pack input { width: 22px; height: 22px; margin-top: 0.15rem; accent-color: var(--fill); flex: none; }
-.pack__label { display: block; font-weight: 500; }
+.prep-h { padding: 22px 16px 6px; }
+.pack { padding: 8px 16px 16px; }
+.pack__head { display: flex; justify-content: space-between; align-items: baseline; }
+.pack .rows > li:last-child { border-bottom: 0; }
+.pack__item { display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 6px 0; cursor: pointer; }
+.pack__item input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--ink); }
 .pack__hint { display: block; }
-.pack:has(input:checked) .pack__label { text-decoration: line-through; color: var(--sub); }
+.pack__item:has(input:checked) > span { color: var(--sub); }
+.pack__note { margin-top: 4px; }
+.d0 { padding: 16px; border-top: 8px solid var(--band); }
+.mapcard {
+  display: block;
+  margin: 8px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--ink) !important;
+}
+.mapcard__map { display: block; width: 100%; height: 132px; }
+.m-bg { fill: color-mix(in srgb, var(--ink) 6%, var(--bg)); }
+.m-road { fill: var(--bg); }
+.m-bl { fill: color-mix(in srgb, var(--ink) 11%, var(--bg)); }
+.m-bl--here { fill: color-mix(in srgb, var(--ink) 16%, var(--bg)); }
+.m-green { fill: color-mix(in srgb, var(--trail) 18%, var(--bg)); }
+.m-pin { fill: var(--fill); }
+.mapcard__foot { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px; }
+.mapcard__t { flex: 1; min-width: 0; }
+.mapcard__name { display: block; font-weight: 500; }
+.mapcard__t .r-sub { display: block; }
+.mapcard__btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--tool-line);
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.d0__rows { margin: 0; }
+.d0__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.d0__row:last-child { border-bottom: 0; }
+.d0__row dt { font-weight: 500; }
+.d0__row dd { margin: 0; }
+.d0__sub { display: block; }
+.prep-fold { border-top: 8px solid var(--band); border-bottom: 0; }
+.prep-fold--next { border-top: 1px solid var(--line); }
+.prep-fold > summary { min-height: 64px; padding: 10px 16px; }
+.prep-fold > summary b { display: block; font-weight: 500; }
+.prep-fold > summary .r-sec { display: block; }
+.facts { margin: 0; padding: 0 16px 16px; }
+.facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { color: var(--sub); }
+.facts dd { margin: 0; }
 </style>

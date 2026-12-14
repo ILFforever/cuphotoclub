@@ -1,55 +1,94 @@
 <script setup lang="ts">
 // Who to turn to and how to stay safe. No staff phone numbers here: campers
 // get their group leader's number in the group's LINE chat.
-defineProps<{ red: boolean, staff?: boolean }>()
-const emit = defineEmits<{ 'toggle-red': [] }>()
+import { CAMP_ON_TOP, CAMP_PARK_HOURS } from '~~/shared/camp2026'
+import type { CampLang, CampMe } from '~/composables/useCamp'
+
+const props = defineProps<{ red: boolean, staff?: boolean, me: CampMe | null, lang: CampLang }>()
+const emit = defineEmits<{ 'toggle-red': [], 'change-name': [] }>()
 const { t, tm, rt } = useI18n()
 const localePath = useLocalePath()
 
 const safety = computed(() => (tm('camp.app.safety') as unknown[]).map(m => rt(m as Parameters<typeof rt>[0])))
+const group = computed(() => (typeof props.me?.group === 'number' ? props.me.group : null))
+const meText = computed(() => {
+  const me = props.me
+  if (!me?.name) return t('camp.app.youNone')
+  if (me.group === 'staff') return t('camp.app.meStaff', { name: me.name })
+  return me.group ? t('camp.app.meLine', { name: me.name, group: me.group }) : me.name
+})
+const chev = 'm6 9 6 6 6-6'
 </script>
 
 <template>
   <div>
-    <section class="band">
-      <div class="emerg">
-        <h2 class="h">{{ t('camp.app.emergencyTitle') }}</h2>
-        <p>{{ t('camp.app.emergencyLead') }}</p>
-        <a class="btn emerg__call" href="tel:1669">{{ t('camp.app.call1669') }}</a>
-      </div>
+    <section class="sec" aria-labelledby="help-sos">
+      <h2 id="help-sos" class="r-lbl">{{ t('camp.app.sosTitle') }}</h2>
+      <a class="sos" href="tel:1669">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+        <span><b>{{ t('camp.app.call1669') }}</b><span class="sos__sub">{{ t('camp.app.sosSub') }}</span></span>
+      </a>
+      <p class="r-sub sos__note">{{ t('camp.app.emergencyLead') }} {{ t('camp.app.sosNote') }}</p>
     </section>
 
-    <section class="band">
-      <h2 class="h">{{ t('camp.app.leaderTitle') }}</h2>
-      <p>{{ t('camp.app.leaderLead') }}</p>
-    </section>
-
-    <section class="band">
-      <h2 class="h">{{ t('camp.app.rangersTitle') }}</h2>
-      <p>{{ t('camp.app.rangersLead') }}</p>
-    </section>
-
-    <section class="band">
-      <h2 class="h">{{ t('camp.app.safetyTitle') }}</h2>
-      <ul class="list">
-        <li v-for="(s, i) in safety" :key="i">{{ s }}</li>
+    <section class="sec" aria-labelledby="help-team">
+      <h2 id="help-team" class="r-lbl">{{ t('camp.app.teamTitle') }}</h2>
+      <ul class="rows">
+        <li class="team">
+          <span>{{ group ? t('camp.app.leaderYours') : t('camp.app.leaderTitle') }}</span>
+          <span class="r-sec">{{ group ? t('camp.app.leaderGroup', { group }) : t('camp.app.leaderNoGroup') }}</span>
+        </li>
+        <li class="team">
+          <span>{{ t('camp.app.rangersTitle') }}</span>
+          <span class="r-sec">{{ t('camp.app.rangersSub') }}</span>
+        </li>
       </ul>
     </section>
 
-    <section class="band">
-      <div class="pair red">
-        <div>
-          <h2 class="h">{{ t('camp.app.redMode') }}</h2>
-          <p class="sub">{{ t('camp.app.redModeHint') }}</p>
+    <section class="sec">
+      <details class="fold">
+        <summary>
+          <span>{{ t('camp.app.trailSafety') }}<span class="r-sub fold__sum">{{ t('camp.app.trailSafetySummary') }}</span></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
+        </summary>
+        <ul class="fold__body bullets">
+          <li v-for="(s, i) in safety" :key="i" class="r-sec">{{ s }}</li>
+        </ul>
+      </details>
+      <details class="fold">
+        <summary>
+          <span>{{ t('camp.app.onTopTitle') }}<span class="r-sub fold__sum">{{ t('camp.app.onTopHelpSummary') }}</span></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
+        </summary>
+        <div class="fold__body">
+          <p v-for="r in CAMP_ON_TOP" :key="r.label.en" class="kv"><span>{{ r.label[lang] }}</span><span>{{ r.value[lang] }}</span></p>
         </div>
-        <button type="button" class="btn" :class="{ 'btn--line': !red }" :aria-pressed="red" @click="emit('toggle-red')">
+      </details>
+      <details class="fold">
+        <summary>
+          <span>{{ t('camp.app.hoursTitle') }}<span class="r-sub fold__sum">{{ t('camp.app.hoursSummary') }}</span></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
+        </summary>
+        <div class="fold__body">
+          <p v-for="h in CAMP_PARK_HOURS" :key="h.name.en" class="kv"><span>{{ h.name[lang] }}</span><span class="num">{{ h.hours }}</span></p>
+          <p class="r-sub">{{ t('camp.app.hoursNote') }}</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="sec">
+      <div class="setting">
+        <span>{{ t('camp.app.redMode') }}<span class="r-sub">{{ t('camp.app.redModeHint') }}</span></span>
+        <button type="button" class="pill" :aria-pressed="red" @click="emit('toggle-red')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
           {{ red ? t('camp.app.redModeOn') : t('camp.app.redMode') }}
         </button>
       </div>
-    </section>
-
-    <section v-if="staff" class="band">
-      <p class="links">
+      <div v-if="!staff" class="setting">
+        <span>{{ t('camp.app.youTitle') }}<span class="r-sub">{{ meText }}</span></span>
+        <button type="button" class="pill" @click="emit('change-name')">{{ t('camp.app.changeName') }}</button>
+      </div>
+      <p v-if="staff" class="links">
         <NuxtLink :to="localePath('/events/phukradueng-2026/staff/help')">{{ t('camp.app.staffHelp') }}</NuxtLink>
         <NuxtLink :to="localePath('/events/phukradueng-2026/staff/sync')">{{ t('camp.app.staffSync') }}</NuxtLink>
       </p>
@@ -58,10 +97,28 @@ const safety = computed(() => (tm('camp.app.safety') as unknown[]).map(m => rt(m
 </template>
 
 <style scoped>
-.emerg { background: var(--emerg-bg); color: var(--emerg-ink); padding: 1rem 1.1rem; border-radius: 12px; }
-.emerg .h { color: inherit; }
-.emerg__call { margin-top: 0.8rem; background: var(--emerg-ink); color: var(--emerg-bg) !important; }
-.red { align-items: center; }
-.red .btn { flex: none; }
-.links { display: flex; gap: 1.2rem; }
+.sec .r-lbl { margin-bottom: 8px; }
+.sos {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--emerg-bg);
+  color: var(--emerg-ink) !important;
+  text-decoration: none;
+}
+.sos svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sos b { display: block; font-size: 18px; font-weight: 600; }
+.sos__sub { display: block; font-size: 13px; }
+.sos__note { margin-top: 8px; }
+.team { display: flex; flex-direction: column; padding: 12px 0; }
+.fold__sum { display: block; }
+.bullets { margin: 0; padding: 0 0 12px 18px; }
+.bullets li { padding: 3px 0; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.setting > span .r-sub { display: block; }
+.setting .pill { flex: none; }
+.links { display: flex; gap: 20px; padding: 16px 0; }
 </style>

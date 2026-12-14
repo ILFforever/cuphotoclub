@@ -179,10 +179,66 @@ export function bangkokNow(at = Date.now()): { date: string, minutes: number, se
   }
 }
 
-// ── Places ──────────────────────────────────────────────────────────────────
-
 const NONE: Bi = { th: '', en: '' }
 const b = (th: string, en: string): Bi => ({ th, en })
+
+// ── Light on the plateau ─────────────────────────────────────────────────────
+
+// Sunrise, sunset and civil twilight at the top of Phu Kradueng, in Bangkok
+// minutes. A standard solar formula from the park's coordinates: close to a
+// minute or two, and shown with "~" in the app.
+const SUN_LAT = 16.85
+const SUN_LON = 101.80
+
+function sunAt(date: string, altitude: number): { rise: number, set: number } {
+  const [y, m, d] = date.split('-').map(Number)
+  const n = Math.floor((Date.UTC(y!, m! - 1, d!) - Date.UTC(y!, 0, 0)) / 86_400_000)
+  const g = 2 * Math.PI / 365 * (n - 1)
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+    - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
+    + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+  const rad = (x: number) => x * Math.PI / 180
+  const lat = rad(SUN_LAT)
+  const ha = Math.acos((Math.sin(rad(altitude)) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl))) * 180 / Math.PI
+  const noon = 720 - 4 * SUN_LON - eqt + 7 * 60
+  return { rise: Math.round(noon - 4 * ha), set: Math.round(noon + 4 * ha) }
+}
+
+export interface CampSun { firstLight: number, sunrise: number, sunset: number, lastLight: number }
+
+export function campSun(date: string): CampSun {
+  const sun = sunAt(date, -0.833)
+  const civil = sunAt(date, -6)
+  return { firstLight: civil.rise, sunrise: sun.rise, sunset: sun.set, lastLight: civil.set }
+}
+
+// ── Covers ──────────────────────────────────────────────────────────────────
+
+// Club photos by time of day. The app picks one from the set on each visit.
+export interface CampCover { src: string, alt: Bi, position: string }
+const COVER_DIR = '/events/phukradueng-2026'
+const cover = (n: number, position: string, th: string, en: string): CampCover =>
+  ({ src: `${COVER_DIR}/camp-cover-${n}.jpg`, alt: b(th, en), position })
+
+export const CAMP_COVERS: Record<'prep' | CampTheme, CampCover[]> = {
+  prep: [cover(1, '50% 55%', 'กลุ่มเพื่อนยืนดูพระอาทิตย์ตกริมหน้าผา ใต้ต้นสน', 'Friends watching the sunset from a cliff under the pines')],
+  day: [cover(2, '50% 40%', 'กวางป่ากินหญ้าบนลานกางเต็นท์', 'Sambar deer grazing on the campground')],
+  dusk: [
+    cover(3, '50% 45%', 'ผู้คนยืนดูพระอาทิตย์ตกริมหน้าผา มีต้นสนแห้งตัดกับฟ้าสีชมพู', 'People watching the sunset at the cliff edge, a bare pine against a pink sky'),
+    cover(1, '50% 55%', 'กลุ่มเพื่อนยืนดูพระอาทิตย์ตกริมหน้าผา ใต้ต้นสน', 'Friends watching the sunset from a cliff under the pines')
+  ],
+  dark: [cover(4, '50% 52%', 'จันทร์เสี้ยวผ่านกิ่งสน', 'A crescent moon through pine branches')]
+}
+
+// Day 0 meeting point, as the club shared it.
+export const CAMP_D0_MAP = 'https://maps.app.goo.gl/hu7fALX3KZUyTCw26'
+
+// Groups at camp (Walk Rally rotates five groups through five stations).
+export const CAMP_GROUPS = [1, 2, 3, 4, 5]
+
+// ── Places ──────────────────────────────────────────────────────────────────
+
 
 const P = {
   maha: b('ใต้ตึกมหามกุฏ จุฬาฯ', 'Under Mahamakut Building, Chula'),
@@ -268,7 +324,7 @@ export const CAMP_FALLBACK_ITEMS: CampItem[] = [
   item({ day: 'd3', start: '14:30', end: '17:00', kind: 'shoot', title: b('ถ่ายรูปที่ผาหล่มสัก', 'Shoot at Pha Lom Sak'), detail: b('พักผ่อนและถ่ายรูปอิสระ', 'Rest and shoot freely'), place: P.lomSak, warning: b('อยู่ห่างขอบผา', 'Keep back from the cliff edge') }),
   item({ day: 'd3', start: '17:00', end: '17:10', kind: 'meet', title: b('เช็คชื่อ รับแท่งไฟใส่ข้อมือ', 'Roll call, get a glow band'), detail: b('เตรียมไฟฉายคาดหัว', 'Get your headlamp out'), place: P.lomSak, owner: 'สตาฟ' }),
   item({ day: 'd3', start: '17:10', end: '20:30', kind: 'walk', title: b('Night Walk กลับที่พัก', 'Night walk back to the lodging'), detail: b('เดินเส้นหน้าผา แวะผาเหยียบเมฆและผาหมากดูก', 'Back along the cliffs, stopping at Pha Yiap Mek and Pha Mak Duk'), place: P.lomSak, warning: b('อยู่กับกลุ่มตลอด', 'Stay with your group the whole way'), owner: 'สตาฟกลุ่ม' }),
-  item({ day: 'd3', start: '20:30', end: '21:10', kind: 'meal', title: b('ข้าวเย็น และนัดหมาย', 'Dinner and briefing'), detail: b('กินเร็วหน่อย ไฟดับ 22:00', 'Eat quickly: power goes off at 22:00'), place: P.shop, owner: 'MC' }),
+  item({ day: 'd3', start: '20:30', end: '21:10', kind: 'meal', title: b('ข้าวเย็น และนัดหมาย', 'Dinner and briefing'), detail: b('กินเร็วหน่อย ตัดไฟ 22:00', 'Eat quickly: power goes off at 22:00'), place: P.shop, owner: 'MC' }),
   item({ day: 'd3', start: '21:30', kind: 'staff', staffOnly: true, title: b('ประชุมสตาฟ', 'Staff meeting') }),
 
   // ── Day 4 · Sat 19 Dec · Walk Rally, contest, closing ──
@@ -419,7 +475,7 @@ export const CAMP_PACKING: { id: string, label: Bi, hint: Bi }[] = [
   { id: 'headlamp', label: b('ไฟฉายคาดหัว', 'Headlamp'), hint: b('ทางเดินบนภูไม่มีไฟ', 'No lights on the trails') },
   { id: 'jacket', label: b('เสื้อกันหนาว', 'Warm jacket'), hint: b('กลางคืน 0–10°C', 'Nights are 0–10°C') },
   { id: 'sd', label: b('SD card', 'SD card'), hint: b('สำหรับกล้อง Fujifilm ของกลุ่ม', 'For your group\'s Fujifilm camera') },
-  { id: 'power', label: b('พาวเวอร์แบงก์', 'Power bank'), hint: b('ไฟดับ 22:00 ทุกคืน', 'Power is off from 22:00') },
+  { id: 'power', label: b('พาวเวอร์แบงก์', 'Power bank'), hint: b('ตัดไฟ 22:00 ทุกคืน', 'Power is off from 22:00') },
   { id: 'cash', label: b('เงินสด', 'Cash'), hint: b('ร้านบนภูรับโอนด้วย แต่ควรมีเงินสด', 'Shops take transfers, but carry some cash') },
   { id: 'stamp', label: b('สมุดสะสมแสตมป์อุทยาน', 'National park stamp book'), hint: b('ถ้ามี', 'If you have one') }
 ]

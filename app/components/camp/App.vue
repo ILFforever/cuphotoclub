@@ -4,10 +4,11 @@
 //   during camp:                          Today · Schedule · Trails · Help
 //   after camp (21 Dec 06:00):            one recap page, no tabs
 // The tab lives in `?tab=`, so a link can open a tab and Back works.
-// Colours follow the time of day on the plateau; red mode is for night
-// shooting. Temporary: see shared/camp2026.ts for how to take it down.
+// Colours follow the light on the plateau (day, dusk, dark); red mode is for
+// night shooting. Temporary: see shared/camp2026.ts for how to take it down.
 import type { CampPhase } from '~~/shared/camp2026'
-import type { CampLang } from '~/composables/useCamp'
+import { CAMP_DEPART, bangkokNow, campDayOf, campSun, fromMinutes, CAMP_DAYS } from '~~/shared/camp2026'
+import type { CampLang, CampMe } from '~/composables/useCamp'
 
 const props = defineProps<{ staff?: boolean }>()
 
@@ -18,7 +19,6 @@ const TABS: Record<Exclude<CampPhase, 'after'>, Tab[]> = {
 }
 
 const { t, locale } = useI18n()
-const switchLocalePath = useSwitchLocalePath()
 const localePath = useLocalePath()
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +28,7 @@ const phase = useCampPhase(now)
 const { theme, red, toggleRed } = useCampTheme(now)
 const { data: ap, error } = await useCampAp()
 const lang = computed<CampLang>(() => (locale.value === 'th' ? 'th' : 'en'))
+const { me, ready, save } = useCampMe()
 
 const tabs = computed<Tab[]>(() => (phase.value === 'after' ? [] : TABS[phase.value]))
 const tab = computed<Tab | null>(() => {
@@ -38,19 +39,30 @@ const tab = computed<Tab | null>(() => {
 })
 
 function go(next: Tab) {
-  if (next === tab.value) return
+  if (next === tab.value || !tabs.value.includes(next)) return
   router.replace({ query: { ...route.query, tab: next } })
   if (import.meta.client) window.scrollTo({ top: 0 })
+}
+
+// ── Who this phone belongs to ──
+// The welcome shows once, on the first visit; staff pages skip it.
+const editing = ref(false)
+const showWelcome = computed(() => !props.staff && ready.value && (!me.value || editing.value))
+function onWelcome(next: CampMe) {
+  save(next)
+  editing.value = false
 }
 
 const announcement = computed(() => {
   const a = ap.value?.control.announcement
   return a ? (a[lang.value] || a.th) : ''
 })
+const announcementLevel = computed(() => ap.value?.control.announcementLevel ?? 'info')
 
 // Offline: the browser says so, or the last poll failed while we still hold
 // a copy (the service worker or the last good response).
 const online = ref(true)
+const updatedAt = ref<string | null>(null)
 if (import.meta.client) {
   const set = () => { online.value = navigator.onLine }
   onMounted(() => {
@@ -62,11 +74,38 @@ if (import.meta.client) {
     window.removeEventListener('online', set)
     window.removeEventListener('offline', set)
   })
+  watch(ap, (v) => { if (v && !error.value) updatedAt.value = fromMinutes(bangkokNow().minutes) }, { immediate: true })
 }
 const offline = computed(() => !online.value || !!error.value)
 
+// ── Headers ──
+const today = computed(() => bangkokNow(now.value))
+const clock = computed(() => fromMinutes(today.value.minutes))
+const dayLine = computed(() => {
+  const d = campDayOf(today.value.date)
+  const date = campDateLabel(today.value.date, lang.value)
+  return d ? `${t('camp.app.day', { n: CAMP_DAYS[d].n })} · ${date}` : date
+})
+const heroLabel = computed(() => t(`camp.app.heroLabel.${theme.value === 'red' ? 'dark' : theme.value}`))
+const prepSoon = computed(() => {
+  const days = Math.round((Date.parse(`${CAMP_DEPART.date}T00:00:00Z`) - Date.parse(`${today.value.date}T00:00:00Z`)) / 86_400_000)
+  if (days <= 0) return t('camp.app.soonToday')
+  if (days === 1) return t('camp.app.soonOne')
+  return t('camp.app.soonDays', { n: days })
+})
+const departs = computed(() => t('camp.app.departs', { date: campDateLabel(CAMP_DEPART.date, lang.value), time: CAMP_DEPART.time }))
+// In daylight the Today cover counts down to sunset.
+const sunsetLine = computed(() => {
+  if (theme.value !== 'day') return null
+  const sun = campSun(today.value.date)
+  const left = sun.sunset - today.value.minutes
+  if (left <= 0) return null
+  return `${t('camp.app.sunset', { time: fromMinutes(sun.sunset) })} · ${campIn(t, left)}`
+})
+const pageTitle = computed(() => (tab.value ? t(`camp.app.tabs.${tab.value}`) : ''))
+
 // Background of the page behind the app, and the phone's status bar colour.
-const BG: Record<string, string> = { day: '#FFFFFF', dusk: '#241B26', dark: '#111315', red: '#000000' }
+const BG: Record<string, string> = { day: '#FFFFFF', dusk: '#1A1918', dark: '#111315', red: '#000000' }
 const bg = computed(() => BG[theme.value]!)
 const bgStyle = computed(() => `background:${bg.value}`)
 useHead({
@@ -86,69 +125,95 @@ onMounted(() => {
 })
 
 const TAB_ICON: Record<Tab, string> = {
-  prep: 'M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3',
-  today: 'M12 3v2 M12 19v2 M3 12h2 M19 12h2 M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8',
-  schedule: 'M4 6h16 M4 12h16 M4 18h10',
-  trails: 'M4 20l5-14 4 8 3-5 4 11',
-  help: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18 M12 8v5 M12 16.5v.5'
+  prep: '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 10h8M8 18h8M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
+  today: '<path d="M2 18h20"/><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V6"/><path d="m5.6 12.6-1.4-1.4"/><path d="m18.4 12.6 1.4-1.4"/>',
+  schedule: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  trails: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15M9 3.236v15"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24"/><circle cx="12" cy="12" r="4"/>'
 }
 </script>
 
 <template>
   <div class="camp" :class="`camp--${theme}`">
-    <header class="top">
-      <div class="top__inner">
-        <div class="top__brand">
-          <p class="top__club">CU PHOTO</p>
-          <p class="top__name">{{ t('camp.title') }}</p>
-        </div>
-        <div class="top__tools">
-          <button
-            type="button"
-            class="tool"
-            :class="{ 'is-on': red }"
-            :aria-pressed="red"
-            :aria-label="t('camp.app.redMode')"
-            :title="t('camp.app.redModeHint')"
-            @click="toggleRed"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9a7 7 0 0 1-9-9z" /></svg>
-          </button>
-          <NuxtLink
-            class="tool tool--lang"
-            :to="switchLocalePath(locale === 'th' ? 'en' : 'th')"
-            :lang="locale === 'th' ? 'en' : 'th'"
-          >
-            {{ t('camp.app.language') }}
-          </NuxtLink>
-        </div>
+    <!-- Header: compact in red mode; a cover photo on Prepare, Today and the
+         recap; a plain serif title elsewhere. -->
+    <header v-if="red" class="night">
+      <div>
+        <p class="night__name">{{ t('camp.app.placeName') }}</p>
+        <p class="r-meta">{{ dayLine }} · <span class="num">{{ clock }}</span></p>
       </div>
-      <p v-if="staff" class="top__staff">
-        {{ t('camp.app.staffBanner') }}
-        <NuxtLink :to="localePath('/events/phukradueng-2026/staff/help')">{{ t('camp.app.staffHelp') }}</NuxtLink>
-        <NuxtLink :to="localePath('/events/phukradueng-2026/staff/sync')">{{ t('camp.app.staffSync') }}</NuxtLink>
-      </p>
-      <p v-if="offline" class="top__offline" role="status">{{ t('camp.app.offline') }}</p>
+      <CampTools :red="red" @toggle-red="toggleRed" />
     </header>
+    <CampHero v-else-if="phase === 'after'" set="dusk" :label="t('camp.app.club')" :height="260" :lang="lang" :red="red" @toggle-red="toggleRed">
+      <h1 class="hero-t">{{ t('camp.app.recapHeading') }}</h1>
+      <p class="hero-s">{{ t('camp.app.recapLine') }}</p>
+    </CampHero>
+    <CampHero v-else-if="tab === 'prep'" set="prep" :label="t('camp.app.club')" :height="300" :lang="lang" :red="red" @toggle-red="toggleRed">
+      <p class="hero-k">{{ t('camp.app.campLine') }}</p>
+      <h1 class="hero-t hero-t--big">{{ t('camp.app.placeName') }}</h1>
+      <p class="hero-soon"><span>{{ prepSoon }}</span><span class="hero-s">{{ departs }}</span></p>
+    </CampHero>
+    <CampHero v-else-if="tab === 'today'" :set="theme === 'red' ? 'dark' : theme" :label="heroLabel" :height="176" :lang="lang" :red="red" @toggle-red="toggleRed">
+      <h1 class="hero-t">{{ t('camp.app.placeName') }}</h1>
+      <p v-if="sunsetLine" class="hero-s hero-s--strong">{{ sunsetLine }}</p>
+      <p v-else class="hero-s">{{ dayLine }} · <span class="num">{{ clock }}</span></p>
+    </CampHero>
+    <CampPageHead v-else :title="pageTitle" :red="red" @toggle-red="toggleRed" />
+
+    <p v-if="staff" class="staffbar r-sub">
+      {{ t('camp.app.staffBanner') }}
+      <NuxtLink :to="localePath('/events/phukradueng-2026/staff/help')">{{ t('camp.app.staffHelp') }}</NuxtLink>
+      <NuxtLink :to="localePath('/events/phukradueng-2026/staff/sync')">{{ t('camp.app.staffSync') }}</NuxtLink>
+    </p>
 
     <main class="main">
-      <section
-        v-if="announcement && tab !== 'help'"
-        class="ann"
-        :class="`ann--${ap?.control.announcementLevel ?? 'info'}`"
-        role="status"
-      >
-        <p class="ann__k">{{ t(`camp.announce.${ap?.control.announcementLevel ?? 'info'}`) }}</p>
-        <p class="ann__text">{{ announcement }}</p>
-      </section>
+      <p v-if="tab === 'today' || offline" class="status r-meta" :class="{ 'status--off': offline }" role="status">
+        <svg v-if="!offline" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+        <template v-if="offline">{{ t('camp.app.offline') }}</template>
+        <template v-else>{{ t('camp.app.offlineOk') }}<template v-if="updatedAt"> · {{ t('camp.app.updated', { time: updatedAt }) }}</template></template>
+      </p>
+
+      <div v-if="announcement && tab !== 'help'" class="notice" :class="`notice--${announcementLevel}`" role="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4M12 17h.01" /></svg>
+        <div>
+          <p class="notice__k">{{ t(`camp.announce.${announcementLevel}`) }}</p>
+          <p class="notice__text">{{ announcement }}</p>
+        </div>
+      </div>
 
       <template v-if="ap">
         <CampRecap v-if="phase === 'after'" :ap="ap" :now="now" :lang="lang" :staff="!!props.staff" />
         <CampPrep v-else-if="tab === 'prep'" :ap="ap" :now="now" :lang="lang" />
-        <CampToday v-else-if="tab === 'today'" :ap="ap" :now="now" :lang="lang" :staff="!!props.staff" />
-        <CampSchedule v-else-if="tab === 'schedule'" :ap="ap" :now="now" :lang="lang" :staff="!!props.staff" />
+        <CampToday
+          v-else-if="tab === 'today'"
+          :ap="ap"
+          :now="now"
+          :lang="lang"
+          :staff="!!props.staff"
+          :theme="theme"
+          :me="me"
+          @full-day="go('schedule')"
+          @toggle-red="toggleRed"
+        />
+        <CampSchedule
+          v-else-if="tab === 'schedule'"
+          :ap="ap"
+          :now="now"
+          :lang="lang"
+          :staff="!!props.staff"
+          :link-trails="tabs.includes('trails')"
+          @trails="go('trails')"
+        />
         <CampTrails v-else-if="tab === 'trails'" :now="now" :lang="lang" />
-        <CampHelp v-else-if="tab === 'help'" :red="red" :staff="!!props.staff" @toggle-red="toggleRed" />
+        <CampHelp
+          v-else-if="tab === 'help'"
+          :red="red"
+          :staff="!!props.staff"
+          :me="me"
+          :lang="lang"
+          @toggle-red="toggleRed"
+          @change-name="editing = true"
+        />
       </template>
     </main>
 
@@ -163,160 +228,176 @@ const TAB_ICON: Record<Tab, string> = {
           :aria-current="tab === k ? 'page' : undefined"
           @click="go(k)"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="TAB_ICON[k]" /></svg>
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" v-html="TAB_ICON[k]" />
           <span>{{ t(`camp.app.tabs.${k}`) }}</span>
         </button>
       </div>
     </nav>
 
-    <CampAnnouncement v-if="announcement" :text="announcement" :level="ap?.control.announcementLevel ?? 'info'" />
+    <CampAnnouncement v-if="announcement" :text="announcement" :level="announcementLevel" />
+    <CampWelcome v-if="showWelcome" :lang="lang" :initial="me" @done="onWelcome" />
   </div>
 </template>
 
 <style scoped>
 .camp {
+  --text: 'IBM Plex Sans Thai Looped', 'Inter', sans-serif;
+  --serif: 'Spectral', 'Noto Serif Thai', serif;
   --bg: #FFFFFF;
   --ink: #1A1A1A;
+  --sec: #3C4043;
   --sub: #5F6368;
+  --flv: #6B5E52;
   --line: #E6E6E3;
   --band: #F4F4F2;
   --accent: #C2125B;
   --fill: #E8186E;
   --on-fill: #FFFFFF;
+  --chip-on: #1A1A1A;
+  --chip-on-ink: #FFFFFF;
+  --now-bg: #FDF0F5;
+  --tool-line: #DADCE0;
   --trail: #2F6B4F;
-  --warn-bg: #FFF4D6;
-  --warn-ink: #7A5200;
+  --trail-bg: #EEF3EF;
+  --trail-line: #C9D3CC;
+  --warn-bg: #FFF4E0;
+  --warn-ink: #6B4100;
+  --warn-icon: #8A5300;
   --emerg-bg: #FDECEC;
   --emerg-ink: #8A1C1C;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+  font-family: var(--text);
   font-weight: 400;
   font-size: 16px;
-  line-height: 1.55;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   transition: background-color 0.6s ease, color 0.6s ease;
 }
+/* Dusk uses the club's own dark and pink. */
 .camp--dusk {
-  --bg: #241B26;
-  --ink: #F6EDE6;
-  --sub: #CBB3A6;
-  --line: #3E3040;
-  --band: #2C222E;
-  --accent: #F4A259;
-  --fill: #F4A259;
-  --on-fill: #241B26;
-  --trail: #9ACBAE;
-  --warn-bg: #3D2C1E;
-  --warn-ink: #F4C989;
+  --bg: #1A1918;
+  --ink: #F5F4F0;
+  --sec: #E4E1D8;
+  --sub: #A9A69C;
+  --flv: #E3D9CC;
+  --line: #34312D;
+  --band: #24221F;
+  --accent: #FF5C9A;
+  --fill: #E8186E;
+  --chip-on: #F5F4F0;
+  --chip-on-ink: #1A1918;
+  --now-bg: #2A1D22;
+  --tool-line: #3C3833;
+  --trail: #8CC4A4;
+  --trail-bg: #23302A;
+  --trail-line: #3E4A43;
+  --warn-bg: #3A2C17;
+  --warn-ink: #F4D9A6;
+  --warn-icon: #F2B85C;
   --emerg-bg: #3E1F24;
   --emerg-ink: #F7B9B9;
 }
 .camp--dark {
   --bg: #111315;
-  --ink: #ECEDEE;
+  --ink: #ECECEC;
+  --sec: #C9CCD0;
   --sub: #A0A4A8;
+  --flv: #D9CFC2;
   --line: #2A2D31;
-  --band: #181B1E;
+  --band: #1A1D20;
   --accent: #FF5C9A;
-  --fill: #FF5C9A;
-  --on-fill: #111315;
+  --fill: #E8186E;
+  --chip-on: #ECECEC;
+  --chip-on-ink: #111315;
+  --now-bg: #24171D;
+  --tool-line: #33373C;
   --trail: #7DBF9A;
+  --trail-bg: #18241E;
+  --trail-line: #2F3D35;
   --warn-bg: #2E2618;
-  --warn-ink: #F2CB7C;
+  --warn-ink: #F2D7A0;
+  --warn-icon: #F2B85C;
   --emerg-bg: #33181B;
   --emerg-ink: #F5AEB0;
 }
 /* Night shooting: every colour is a dim red, nothing bright or blue. */
 .camp--red {
   --bg: #000000;
-  --ink: #D9503F;
+  --ink: #E05A4B;
+  --sec: #E05A4B;
   --sub: #A8402F;
+  --flv: #E05A4B;
   --line: #3A1410;
   --band: #0C0302;
   --accent: #E05A4B;
   --fill: #7A1F16;
   --on-fill: #F07A6A;
+  --chip-on: #1F0A08;
+  --chip-on-ink: #E05A4B;
+  --now-bg: #1A0504;
+  --tool-line: #5A1F18;
   --trail: #E05A4B;
+  --trail-bg: #120403;
+  --trail-line: #3A1410;
   --warn-bg: #1A0504;
   --warn-ink: #E05A4B;
+  --warn-icon: #E05A4B;
   --emerg-bg: #1A0504;
   --emerg-ink: #E05A4B;
 }
 .camp :deep(a) { color: var(--accent); }
 
-/* ── Header ── */
-.top {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-  padding-top: env(safe-area-inset-top, 0px);
-  transition: background-color 0.6s ease;
-}
-.top__inner {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 0.7rem 1.1rem;
+/* ── Headers ── */
+.night {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-}
-.top__club {
-  font-family: 'Inter', sans-serif;
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  color: var(--accent);
-}
-.top__name { font-size: 1rem; font-weight: 500; line-height: 1.3; }
-.top__tools { display: flex; align-items: center; gap: 0.4rem; }
-.tool {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.85rem;
-  text-decoration: none;
-  cursor: pointer;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 12px 16px;
+  border-bottom: 1px solid var(--line);
 }
-.camp :deep(.tool--lang) { color: var(--ink); padding: 0 0.9rem; }
-.tool svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.tool.is-on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
-.top__staff, .top__offline {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 0.45rem 1.1rem;
-  font-size: 0.82rem;
-  color: var(--sub);
-  border-top: 1px solid var(--line);
-}
-.top__staff a { margin-left: 0.6rem; }
-.top__offline { color: var(--warn-ink); background: var(--warn-bg); max-width: none; text-align: center; }
+.night__name { font-size: 20px; font-weight: 500; line-height: 1.35; }
+.hero-k { font-size: 13px; font-weight: 500; letter-spacing: 0.04em; }
+.hero-t { font-family: var(--serif); font-size: 34px; font-weight: 300; line-height: 1.25; }
+.hero-t--big { font-size: 44px; margin-top: 2px; }
+.hero-s { font-size: 14px; margin-top: 2px; }
+.hero-s--strong { font-size: 15px; font-weight: 500; }
+.hero-soon { margin-top: 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hero-soon > span:first-child { font-family: var(--serif); font-size: 30px; font-weight: 300; line-height: 1.25; }
+.hero-soon .hero-s { margin: 0; }
+.staffbar { max-width: 40rem; margin: 0 auto; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.staffbar a { margin-left: 10px; }
 
 /* ── Content ── */
 .main { max-width: 40rem; margin: 0 auto; }
-
-.ann {
-  margin: 1rem 1.1rem 0;
-  padding: 0.85rem 1rem;
-  border-left: 4px solid var(--accent);
-  background: var(--band);
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
 }
-.ann--warn { border-left-color: #C58A00; background: var(--warn-bg); }
-.ann--crit { border-left-color: #C81E3A; background: var(--emerg-bg); }
-.camp--red .ann--warn, .camp--red .ann--crit { border-left-color: var(--accent); }
-.ann__k { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; color: var(--sub); }
-.ann__text { white-space: pre-line; overflow-wrap: anywhere; }
+.status svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--trail); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.status--off { background: var(--warn-bg); color: var(--warn-ink); }
+.notice {
+  display: flex;
+  gap: 12px;
+  margin: 16px 16px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.notice svg { width: 20px; height: 20px; flex: none; margin-top: 2px; fill: none; stroke: var(--warn-icon); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.notice--info { background: var(--band); color: var(--ink); }
+.notice--info svg { stroke: var(--sub); }
+.notice--crit { background: var(--emerg-bg); color: var(--emerg-ink); }
+.notice--crit svg { stroke: var(--emerg-ink); }
+.notice__k { font-size: 13px; font-weight: 500; }
+.notice__text { font-size: 14px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ── Bottom tab bar ── */
 .nav {
@@ -330,14 +411,9 @@ const TAB_ICON: Record<Tab, string> = {
   padding-bottom: env(safe-area-inset-bottom, 0px);
   transition: background-color 0.6s ease;
 }
-.nav__inner {
-  max-width: 40rem;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(var(--n), 1fr);
-}
+.nav__inner { max-width: 40rem; margin: 0 auto; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
 .nav__tab {
-  min-height: 56px;
+  min-height: 58px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -347,66 +423,109 @@ const TAB_ICON: Record<Tab, string> = {
   background: transparent;
   color: var(--sub);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
-.nav__tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.nav__tab.is-on { color: var(--accent); font-weight: 500; }
+.nav__tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.nav__tab.is-on { color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .camp, .top, .nav { transition: none; }
+  .camp, .nav { transition: none; }
 }
 </style>
 
 <style>
-/* Shared by the camp tab components (all rendered inside .camp). */
-.camp .band { border-top: 8px solid var(--band); padding: 1.2rem 1.1rem; }
-.camp .band:first-child { border-top: 0; }
-.camp .h { font-size: 1.15rem; font-weight: 600; line-height: 1.35; margin-bottom: 0.6rem; }
-.camp .k { font-size: 0.78rem; font-weight: 500; color: var(--sub); }
-.camp .sub { color: var(--sub); font-size: 0.9rem; }
-.camp .num { font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
-.camp .list { list-style: none; margin: 0; padding: 0; }
-.camp .list > li:not(.row) { padding: 0.7rem 0; border-top: 1px solid var(--line); }
-.camp .list > li:first-child { border-top: 0; }
-.camp .pair { display: flex; justify-content: space-between; gap: 1rem; }
-.camp .pair > :last-child { text-align: right; color: var(--sub); }
-.camp .chips { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.9rem 1.1rem; scrollbar-width: none; }
+/* Type roles and small parts shared by the camp tab components. */
+.camp .r-lbl { font-size: 13px; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; color: var(--ink); }
+.camp .r-sec { font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--sec); }
+.camp .r-sub { font-size: 13px; font-weight: 400; line-height: 1.55; color: var(--sub); }
+.camp .r-flv { font-family: var(--serif); font-size: 15px; font-weight: 400; line-height: 1.5; font-style: italic; font-variant-numeric: lining-nums; color: var(--flv); }
+.camp:lang(th) .r-flv, .camp :lang(th) .r-flv { font-style: normal; }
+.camp .r-meta { font-size: 12px; font-weight: 500; line-height: 1.4; letter-spacing: 0.01em; color: var(--sub); }
+.camp .num { font-variant-numeric: tabular-nums; }
+.camp .serif { font-family: var(--serif); font-weight: 300; }
+.camp .sec { padding: 16px 16px 0; }
+.camp .sec-h { font-family: var(--serif); font-size: 26px; font-weight: 300; line-height: 1.25; }
+.camp .rows { list-style: none; margin: 0; padding: 0; }
+.camp .rows > li { border-bottom: 1px solid var(--line); }
+.camp .chips { display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px 12px; scrollbar-width: none; }
 .camp .chips::-webkit-scrollbar { display: none; }
 .camp .chip {
   flex: none;
-  min-height: 44px;
-  padding: 0.35rem 0.85rem;
+  width: 52px;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 12px;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.85rem;
-  line-height: 1.25;
-  text-align: center;
+  line-height: 1.2;
   cursor: pointer;
 }
-.camp .chip small { display: block; font-size: 0.72rem; color: var(--sub); }
-.camp .chip.is-on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
-.camp .chip.is-on small { color: inherit; opacity: 0.85; }
-.camp .warnline { color: var(--warn-ink); background: var(--warn-bg); padding: 0.2rem 0.5rem; font-size: 0.85rem; display: inline-block; margin-top: 0.3rem; }
-.camp .btn {
-  min-height: 48px;
+.camp .chip small { font-size: 11px; color: var(--sub); }
+.camp .chip b { font-size: 17px; font-weight: 600; }
+.camp .chip.is-on { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-ink); }
+.camp .chip.is-on small { color: inherit; opacity: 0.8; }
+.camp .fold { border-bottom: 1px solid var(--line); }
+.camp .fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.camp .fold > summary::-webkit-details-marker { display: none; }
+.camp .fold > summary > span { flex: 1; }
+.camp .fold > summary svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
+.camp .fold[open] > summary svg { transform: rotate(180deg); }
+.camp .fold > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.camp .fold__body { padding: 0 0 12px; }
+.camp .kv { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.camp .kv:first-child { border-top: 0; }
+.camp .kv > :last-child { text-align: right; color: var(--sec); }
+.camp .link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  color: var(--ink) !important;
+  text-decoration: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.camp .link > span { flex: 1; }
+.camp .link svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.camp .pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 1.2rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--fill);
-  color: var(--on-fill);
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--accent) !important;
   font: inherit;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
 }
-.camp a.btn { color: var(--on-fill); }
-.camp .btn--line { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-.camp a.btn--line { color: var(--ink); }
+.camp .pill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.camp .warnline { color: var(--warn-ink); background: var(--warn-bg); padding: 2px 8px; border-radius: 6px; font-size: 13px; display: inline-block; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .camp .fold > summary svg { transition: none; }
+}
 </style>
