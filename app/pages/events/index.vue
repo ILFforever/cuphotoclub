@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // Public gallery of the club's event websites. Each card links to an event's
 // own site. The list lives in shared/eventSites.ts.
-import { EVENT_SITES } from '~~/shared/eventSites'
+import { EVENT_SITES, eventSiteStatus } from '~~/shared/eventSites'
 
 definePageMeta({ layout: 'site' })
 
 const { t } = useI18n()
 const localePath = useLocalePath()
+// Taken at the server render and reused when the page wakes up, so the badge
+// can't flip between the two. The page is cached for 2 minutes at most.
+const now = useState('events-now', () => Date.now())
 
 useSeoMeta({
   title: () => t('events.pageTitle'),
@@ -30,7 +33,7 @@ useSeoMeta({
               <img :src="event.coverSrc" :alt="t(event.title)" width="1280" height="853" loading="lazy" class="card__img">
             </div>
             <div class="card__body">
-              <p class="card__status">{{ t(`events.status.${event.status}`) }}</p>
+              <p class="card__status">{{ t(`events.status.${eventSiteStatus(event, now)}`) }}</p>
               <h2 class="card__title">{{ t(event.title) }}</h2>
               <p class="card__meta">{{ t(event.dateLabel) }} · {{ t(event.location) }}</p>
               <p class="card__desc">{{ t(event.description) }}</p>

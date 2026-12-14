@@ -5,7 +5,9 @@
 // Add a new event by adding an entry here plus its keys in both locales.
 //
 // status drives the badge on the card: 'upcoming' | 'ongoing' | 'past'.
-// Update it when the event starts or ends. The site itself is not changed.
+// Give an event startsAt/endsAt (ISO with offset) and the badge follows the
+// date by itself: ongoing from startsAt, past from endsAt. Without them,
+// status is used as written. The site itself is not changed.
 
 export type EventSiteStatus = 'upcoming' | 'ongoing' | 'past'
 
@@ -18,6 +20,8 @@ export interface EventSite {
   location: string // i18n key
   coverSrc: string // path under public/
   status: EventSiteStatus
+  startsAt?: string
+  endsAt?: string
 }
 
 export const EVENT_SITES: EventSite[] = [
@@ -29,7 +33,10 @@ export const EVENT_SITES: EventSite[] = [
     dateLabel: 'events.phukradueng.dates',
     location: 'events.phukradueng.location',
     coverSrc: '/events/phukradueng-2026/cover.jpg',
-    status: 'upcoming'
+    status: 'upcoming',
+    // Day 0 at Chula on 15 Dec; past once 21 Dec is over (Bangkok time).
+    startsAt: '2026-12-15T00:00:00+07:00',
+    endsAt: '2026-12-22T00:00:00+07:00'
   },
   {
     slug: 'oneday-2026',
@@ -42,3 +49,11 @@ export const EVENT_SITES: EventSite[] = [
     status: 'ongoing'
   }
 ]
+
+// The badge for an event at a moment (epoch ms).
+export function eventSiteStatus(event: EventSite, at: number): EventSiteStatus {
+  if (event.endsAt && at >= Date.parse(event.endsAt)) return 'past'
+  if (event.startsAt && at >= Date.parse(event.startsAt)) return 'ongoing'
+  if (event.startsAt) return 'upcoming'
+  return event.status
+}
