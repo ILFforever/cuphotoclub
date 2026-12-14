@@ -12,14 +12,43 @@ import {
 
 const SOURCE_TYPES_SQL = sql.join(SMALL_COPY_SOURCE_TYPES.map(type => sql`${type}`), sql`, `)
 
-// Originals that can have copies: indexed images of a type we resize, outside
-// thumbs/ and the private prefix, and not in the trash.
+// Album photos are the only ones shown through small copies: album cells,
+// filmstrips and the home grid all draw from albums. Everything else in the
+// bucket (unused uploads, hero and member images) never needs one, so the
+// one-time run skips it. Srcs are stored as /images/<key> or a bare key.
+function albumSrcToKeySql(src: ReturnType<typeof sql>) {
+  return sql`
+    CASE
+      WHEN trim(${src}) LIKE '/images/%' THEN substr(trim(${src}), 9)
+      WHEN trim(${src}) NOT LIKE '/%' AND trim(${src}) NOT LIKE '%:%' THEN trim(${src})
+    END
+  `
+}
+
+function albumPhotoKeysSql() {
+  const cellSrc = sql`c.value ->> '$.src'`
+  return sql`
+    SELECT ${albumSrcToKeySql(cellSrc)} AS key
+    FROM content_albums AS a,
+         json_each(a.rows_json) AS r,
+         json_each(r.value -> '$.cells') AS c
+    WHERE c.value ->> '$.type' = 'image'
+    UNION
+    SELECT ${albumSrcToKeySql(sql`a.cover_src`)} FROM content_albums AS a
+    UNION
+    SELECT ${albumSrcToKeySql(sql`a.auto_cover_src`)} FROM content_albums AS a
+  `
+}
+
+// Originals that get copies: album photos of a type we resize, outside thumbs/
+// and the private prefix, and not in the trash.
 function eligibleOriginalsWhere() {
   return sql`
     o.content_type IN (${SOURCE_TYPES_SQL})
     AND o.object_key NOT LIKE ${`${SMALL_COPY_PREFIX}%`}
     AND o.object_key NOT LIKE 'contributions/%'
     AND o.object_key NOT IN (SELECT object_key FROM r2_trash)
+    AND o.object_key IN (${albumPhotoKeysSql()})
   `
 }
 
