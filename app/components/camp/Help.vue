@@ -4,8 +4,8 @@
 import { CAMP_ON_TOP, CAMP_PARK_HOURS } from '~~/shared/camp2026'
 import type { CampLang, CampMe } from '~/composables/useCamp'
 
-const props = defineProps<{ red: boolean, staff?: boolean, me: CampMe | null, lang: CampLang }>()
-const emit = defineEmits<{ 'toggle-red': [], 'change-name': [] }>()
+const props = defineProps<{ red: boolean, staff?: boolean, me: CampMe | null, lang: CampLang, stickers: boolean }>()
+const emit = defineEmits<{ 'toggle-red': [], 'toggle-stickers': [], 'change-name': [] }>()
 const { t, tm, rt } = useI18n()
 const localePath = useLocalePath()
 
@@ -88,6 +88,19 @@ const chev = 'm6 9 6 6 6-6'
         <span>{{ t('camp.app.youTitle') }}<span class="r-sub">{{ meText }}</span></span>
         <button type="button" class="pill" @click="emit('change-name')">{{ t('camp.app.changeName') }}</button>
       </div>
+      <div class="setting">
+        <span><span id="help-stk">{{ t('camp.app.stickers') }}</span><span class="r-sub">{{ t('camp.app.stickersHint') }}</span></span>
+        <button
+          type="button"
+          role="switch"
+          class="toggle"
+          :aria-checked="stickers"
+          aria-labelledby="help-stk"
+          @click="emit('toggle-stickers')"
+        >
+          <span aria-hidden="true" />
+        </button>
+      </div>
       <p v-if="staff" class="links">
         <NuxtLink :to="localePath('/events/phukradueng-2026/staff/help')">{{ t('camp.app.staffHelp') }}</NuxtLink>
         <NuxtLink :to="localePath('/events/phukradueng-2026/staff/sync')">{{ t('camp.app.staffSync') }}</NuxtLink>
@@ -121,4 +134,32 @@ const chev = 'm6 9 6 6 6-6'
 .setting > span .r-sub { display: block; }
 .setting .pill { flex: none; }
 .links { display: flex; gap: 20px; padding: 16px 0; }
+.toggle {
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--tool-line);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.toggle span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--on-fill);
+  transition: transform 0.15s ease;
+}
+.toggle[aria-checked='true'] { background: var(--accent); }
+.toggle[aria-checked='true'] span { transform: translateX(20px); }
+.toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .toggle, .toggle span { transition: none; }
+}
 </style>

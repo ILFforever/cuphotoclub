@@ -1902,6 +1902,8 @@
       "youTitle": "Name on this phone",
       "youNone": "No name yet",
       "changeName": "Change",
+      "stickers": "Sticker decorations",
+      "stickersHint": "The club's mascots around the site · hidden in red mode",
       "welcome": {
         "eyebrow": "CU Photo camp · 2026",
         "title": "Phu Kradueng camp",
@@ -1916,7 +1918,9 @@
         "enter": "Continue as {name}",
         "enterEmpty": "Type your nickname first",
         "skip": "Skip",
-        "note": "Kept on this phone only. Change it on the Help tab."
+        "stickers": "Show sticker decorations",
+        "stickersSub": "The club's mascots around the site",
+        "note": "Kept on this phone only. Change your name and stickers on the Help tab."
       },
       "recapHeading": "Thanks for climbing with us",
       "recapLine": "CU Photo camp · Phu Kradueng · 15–21 Dec",

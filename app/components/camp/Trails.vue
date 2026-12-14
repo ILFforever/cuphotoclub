@@ -38,10 +38,11 @@ const nearby = computed(() => {
       </a>
     </section>
 
-    <section v-for="r in routes" :key="r.id" class="route" :aria-labelledby="`trail-${r.id}`">
+    <section v-for="(r, ri) in routes" :key="r.id" class="route" :aria-labelledby="`trail-${r.id}`">
       <p class="r-lbl">{{ t('camp.app.day', { n }) }}</p>
       <h2 :id="`trail-${r.id}`" class="route__title">{{ r.title[lang] }}</h2>
       <dl class="stats">
+        <CampSticker v-if="ri === 0" name="thumbs" :h="52" class="stats__stk" />
         <div v-for="s in r.stats" :key="s.label.en">
           <dt>{{ s.label[lang] }}</dt>
           <dd>{{ s.value[lang] }}</dd>
@@ -104,7 +105,9 @@ const nearby = computed(() => {
 .maps svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .route { padding: 20px 16px 12px; border-top: 8px solid var(--band); }
 .route__title { font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.3; }
-.stats { margin: 12px 0 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stats { position: relative; margin: 12px 0 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* A sticker stands on the first route's stats. */
+.stats__stk { position: absolute; right: 6px; bottom: calc(100% - 4px); }
 .stats dt { font-size: 13px; color: var(--sub); }
 .stats dd { margin: 0; font-weight: 500; }
 .stops { list-style: none; margin: 8px 0 12px; padding: 0; }

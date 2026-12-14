@@ -22,10 +22,13 @@ const showSchedule = ref(false)
     </section>
     <section class="sec">
       <h2 class="r-lbl">{{ t('camp.app.recapAfter') }}</h2>
-      <button type="button" class="link" :aria-expanded="showSchedule" @click="showSchedule = !showSchedule">
-        <span>{{ t('camp.app.recapSchedule') }}<span class="r-sub recap__sub">{{ t('camp.app.recapScheduleSub') }}</span></span>
-        <svg viewBox="0 0 24 24" aria-hidden="true" :style="{ transform: showSchedule ? 'rotate(180deg)' : '' }"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
+      <div class="recap__after">
+        <CampSticker name="seeya" :h="60" class="recap__stk" />
+        <button type="button" class="link recap__link" :aria-expanded="showSchedule" @click="showSchedule = !showSchedule">
+          <span>{{ t('camp.app.recapSchedule') }}<span class="r-sub recap__sub">{{ t('camp.app.recapScheduleSub') }}</span></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" :style="{ transform: showSchedule ? 'rotate(180deg)' : '' }"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
     </section>
     <CampSchedule v-if="showSchedule" :ap="ap" :now="now" :lang="lang" :staff="staff" />
   </div>
@@ -36,4 +39,11 @@ const showSchedule = ref(false)
 .stats { list-style: none; padding: 0; margin: 14px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; }
 .stats li { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; color: var(--sec); }
 .recap__sub { display: block; }
+/* Stickers: "thank you" hangs off the cover photo (App.vue), so the lead
+   wraps around it; "see ya" stands on the schedule row's top rule. */
+.lead::before { content: ''; float: right; width: 76px; height: 34px; }
+:global(.camp--nostick) .lead::before, :global(.camp--red) .lead::before { display: none; }
+.recap__after { position: relative; }
+.recap__link { border-top: 1px solid var(--line) !important; }
+.recap__stk { position: absolute; right: 6px; bottom: calc(100% - 3px); }
 </style>

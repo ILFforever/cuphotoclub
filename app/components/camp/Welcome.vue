@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // First visit: a welcome over the cover photo, then a nickname and a group,
 // kept on this phone only (no camper list is published). Skip keeps it empty.
+// It also asks whether to show the mascot stickers (on unless turned off).
 import { CAMP_COVERS, CAMP_DEPART, CAMP_GROUPS } from '~~/shared/camp2026'
 import type { CampMe, CampLang } from '~/composables/useCamp'
 
-const props = defineProps<{ lang: CampLang, initial?: CampMe | null }>()
-const emit = defineEmits<{ done: [me: CampMe] }>()
+const props = defineProps<{ lang: CampLang, initial?: CampMe | null, stickers: boolean }>()
+const emit = defineEmits<{ done: [me: CampMe, stickers: boolean] }>()
 const { t, locale } = useI18n()
 const switchLocalePath = useSwitchLocalePath()
 const other = computed(() => (locale.value === 'th' ? 'en' : 'th'))
@@ -13,6 +14,7 @@ const other = computed(() => (locale.value === 'th' ? 'en' : 'th'))
 const cover = CAMP_COVERS.prep[0]!
 const name = ref(props.initial?.name ?? '')
 const group = ref<number | 'staff' | null>(props.initial?.group ?? null)
+const showStickers = ref(props.stickers)
 const trimmed = computed(() => name.value.trim().slice(0, 40))
 const departs = computed(() => t('camp.app.departs', {
   date: campDateLabel(CAMP_DEPART.date, props.lang),
@@ -21,9 +23,9 @@ const departs = computed(() => t('camp.app.departs', {
 
 function submit() {
   if (!trimmed.value) return
-  emit('done', { name: trimmed.value, group: group.value })
+  emit('done', { name: trimmed.value, group: group.value }, showStickers.value)
 }
-function skip() { emit('done', { name: '', group: null }) }
+function skip() { emit('done', { name: '', group: null }, showStickers.value) }
 
 const dialog = ref<HTMLElement | null>(null)
 onMounted(() => {
@@ -36,6 +38,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
 <template>
   <div ref="dialog" class="wel" role="dialog" aria-modal="true" aria-labelledby="wel-title" tabindex="-1" @keydown.esc="skip">
     <div class="wel__inner">
+      <CampSticker v-if="showStickers" name="camera" :h="94" class="wel__stk" />
       <div class="wel__photo">
         <img :src="cover.src" :alt="cover.alt[lang]" :style="{ objectPosition: cover.position }" decoding="async">
         <div class="wel__fade" aria-hidden="true" />
@@ -79,6 +82,23 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
           </div>
         </fieldset>
 
+        <div class="wel__switch">
+          <span>
+            <span id="wel-stk" class="wel__switch-t">{{ t('camp.app.welcome.stickers') }}</span>
+            <span class="wel__switch-s">{{ t('camp.app.welcome.stickersSub') }}</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            class="wel__toggle"
+            :aria-checked="showStickers"
+            aria-labelledby="wel-stk"
+            @click="showStickers = !showStickers"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+
         <button type="submit" class="wel__go" :disabled="!trimmed">
           {{ trimmed ? t('camp.app.welcome.enter', { name: trimmed }) : t('camp.app.welcome.enterEmpty') }}
         </button>
@@ -102,7 +122,9 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
   line-height: 1.5;
   outline: none;
 }
-.wel__inner { max-width: 30rem; margin: 0 auto; }
+.wel__inner { position: relative; max-width: 30rem; margin: 0 auto; }
+/* The camera mascot sits on the photo's bottom edge, beside the title. */
+.wel__stk { position: absolute; top: calc(290px + env(safe-area-inset-top, 0px)); right: 22px; z-index: 1; transform: rotate(4deg); }
 .wel__photo { position: relative; height: calc(354px + env(safe-area-inset-top, 0px)); overflow: hidden; }
 .wel__photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .wel__fade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(12, 12, 10, 0.35) 0%, rgba(12, 12, 10, 0.05) 38%, #0C0C0A 100%); }
@@ -169,6 +191,42 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
 }
 .wel__chip:last-child { font-family: inherit; font-size: 13px; }
 .wel__chip.is-on { border-color: #E8186E; background: rgba(232, 24, 110, 0.16); }
+.wel__switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(245, 244, 240, 0.16);
+  border-bottom: 1px solid rgba(245, 244, 240, 0.16);
+}
+.wel__switch > span { flex: 1; }
+.wel__switch-t { display: block; font-size: 16px; }
+.wel__switch-s { display: block; font-size: 13px; line-height: 1.55; color: rgba(245, 244, 240, 0.55); }
+.wel__toggle {
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(245, 244, 240, 0.22);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.wel__toggle span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: #F5F4F0;
+  transition: transform 0.15s ease;
+}
+.wel__toggle[aria-checked='true'] { background: #E8186E; }
+.wel__toggle[aria-checked='true'] span { transform: translateX(20px); }
 .wel__go {
   margin-top: 6px;
   min-height: 52px;
@@ -185,4 +243,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
 .wel__go:disabled { background: transparent; border-color: rgba(245, 244, 240, 0.35); color: rgba(245, 244, 240, 0.6); font-weight: 300; cursor: default; }
 .wel__note { font-size: 12px; color: rgba(245, 244, 240, 0.5); }
 .wel :focus-visible { outline: 2px solid #E8186E; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .wel__toggle, .wel__toggle span { transition: none; }
+}
 </style>

@@ -30,6 +30,7 @@ const { t } = useI18n()
       </span>
       <span v-if="staff && item.staffNote" class="r-sub row__staff">{{ item.staffNote }}</span>
     </span>
+    <CampSticker v-if="item.status === 'now'" name="ok" :h="52" class="row__stk" />
   </li>
 </template>
 
@@ -59,7 +60,9 @@ const { t } = useI18n()
 .row__staff { display: flex; flex-wrap: wrap; gap: 0 12px; font-style: italic; }
 .row--done { color: var(--sub); }
 .row--done .row__time { font-weight: 400; }
-.row--now { background: var(--now-bg); }
+.row--now { position: relative; background: var(--now-bg); }
+/* A sticker stands on the top edge of the row happening now. */
+.row__stk { position: absolute; right: 16px; bottom: calc(100% - 6px); }
 .row--now .row__time { color: var(--accent); }
 .row--now .row__title { font-weight: 500; }
 </style>

@@ -229,3 +229,25 @@ export function campDateLabel(date: string, lang: CampLang, opts: Intl.DateTimeF
   return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { ...opts, timeZone: 'UTC' })
     .format(new Date(`${date}T00:00:00Z`))
 }
+
+// The club's mascot stickers along card and photo edges. On unless the camper
+// turns them off (welcome or Help), kept on this phone only. Red mode hides
+// them whatever this says (see .camp--red in components/camp/App.vue).
+const STICKERS_KEY = 'camp2026-stickers'
+
+export function useCampStickers() {
+  const on = useState('camp-stickers', () => true)
+  const ready = useState('camp-stickers-ready', () => false)
+  if (import.meta.client) {
+    onMounted(() => {
+      if (ready.value) return
+      try { on.value = localStorage.getItem(STICKERS_KEY) !== '0' } catch { /* on */ }
+      ready.value = true
+    })
+  }
+  function set(next: boolean) {
+    on.value = next
+    try { localStorage.setItem(STICKERS_KEY, next ? '1' : '0') } catch { /* this visit only */ }
+  }
+  return { on, set }
+}

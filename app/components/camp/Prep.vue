@@ -31,7 +31,10 @@ const chev = 'm6 9 6 6 6-6'
 
 <template>
   <div>
-    <h2 class="sec-h prep-h">{{ t('camp.app.tabs.prep') }}</h2>
+    <div class="prep-top">
+      <h2 class="sec-h prep-h">{{ t('camp.app.tabs.prep') }}</h2>
+      <CampSticker name="peek" :h="66" class="stk-peek" />
+    </div>
 
     <section class="pack" aria-labelledby="prep-pack">
       <div class="pack__head">
@@ -51,6 +54,7 @@ const chev = 'm6 9 6 6 6-6'
 
     <section class="d0" aria-labelledby="prep-d0">
       <h3 id="prep-d0" class="r-lbl">{{ d0Title }}</h3>
+      <div class="stk-shelf"><CampSticker name="susu" :h="64" class="stk-susu" /></div>
       <a class="mapcard" :href="mapUrl" target="_blank" rel="noopener" :aria-label="t('camp.app.meetPlaceAria')">
         <svg class="mapcard__map" viewBox="0 0 358 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <rect x="0" y="0" width="358" height="132" class="m-bg" />
@@ -115,6 +119,12 @@ const chev = 'm6 9 6 6 6-6'
 
 <style scoped>
 .prep-h { padding: 22px 16px 6px; }
+/* Stickers: one peeks in from the screen edge by the heading, one stands on
+   the map card's top edge (the card clips, so it sits on a shelf above it). */
+.prep-top { position: relative; overflow-x: clip; }
+.stk-peek { position: absolute; top: 10px; right: -6px; transform: scaleX(-1); }
+.stk-shelf { position: relative; height: 0; }
+.stk-susu { position: absolute; right: 14px; top: -50px; z-index: 1; }
 .pack { padding: 8px 16px 16px; }
 .pack__head { display: flex; justify-content: space-between; align-items: baseline; }
 .pack .rows > li:last-child { border-bottom: 0; }

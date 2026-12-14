@@ -29,6 +29,7 @@ const { theme, red, toggleRed } = useCampTheme(now)
 const { data: ap, error } = await useCampAp()
 const lang = computed<CampLang>(() => (locale.value === 'th' ? 'th' : 'en'))
 const { me, ready, save } = useCampMe()
+const stickers = useCampStickers()
 
 const tabs = computed<Tab[]>(() => (phase.value === 'after' ? [] : TABS[phase.value]))
 const tab = computed<Tab | null>(() => {
@@ -48,8 +49,9 @@ function go(next: Tab) {
 // The welcome shows once, on the first visit; staff pages skip it.
 const editing = ref(false)
 const showWelcome = computed(() => !props.staff && ready.value && (!me.value || editing.value))
-function onWelcome(next: CampMe) {
+function onWelcome(next: CampMe, showStickers: boolean) {
   save(next)
+  stickers.set(showStickers)
   editing.value = false
 }
 
@@ -134,7 +136,7 @@ const TAB_ICON: Record<Tab, string> = {
 </script>
 
 <template>
-  <div class="camp" :class="`camp--${theme}`">
+  <div class="camp" :class="[`camp--${theme}`, { 'camp--nostick': !stickers.on.value }]">
     <!-- Header: compact in red mode; a cover photo on Prepare, Today and the
          recap; a plain serif title elsewhere. -->
     <header v-if="red" class="night">
@@ -147,6 +149,7 @@ const TAB_ICON: Record<Tab, string> = {
     <CampHero v-else-if="phase === 'after'" set="dusk" :label="t('camp.app.club')" :height="260" :lang="lang" :red="red" @toggle-red="toggleRed">
       <h1 class="hero-t">{{ t('camp.app.recapHeading') }}</h1>
       <p class="hero-s">{{ t('camp.app.recapLine') }}</p>
+      <template #edge><CampSticker name="thanks" :h="91" class="edge-stk edge-stk--thanks" /></template>
     </CampHero>
     <CampHero v-else-if="tab === 'prep'" set="prep" :label="t('camp.app.club')" :height="300" :lang="lang" :red="red" @toggle-red="toggleRed">
       <p class="hero-k">{{ t('camp.app.campLine') }}</p>
@@ -157,6 +160,10 @@ const TAB_ICON: Record<Tab, string> = {
       <h1 class="hero-t">{{ t('camp.app.placeName') }}</h1>
       <p v-if="sunsetLine" class="hero-s hero-s--strong">{{ sunsetLine }}</p>
       <p v-else class="hero-s">{{ dayLine }} · <span class="num">{{ clock }}</span></p>
+      <template v-if="theme === 'dusk' || theme === 'dark'" #edge>
+        <CampSticker v-if="theme === 'dusk'" name="determined" :h="58" class="edge-stk" />
+        <CampSticker v-else name="stars" :h="72" class="edge-stk" />
+      </template>
     </CampHero>
     <CampPageHead v-else :title="pageTitle" :red="red" @toggle-red="toggleRed" />
 
@@ -211,7 +218,9 @@ const TAB_ICON: Record<Tab, string> = {
           :staff="!!props.staff"
           :me="me"
           :lang="lang"
+          :stickers="stickers.on.value"
           @toggle-red="toggleRed"
+          @toggle-stickers="stickers.set(!stickers.on.value)"
           @change-name="editing = true"
         />
       </template>
@@ -236,7 +245,7 @@ const TAB_ICON: Record<Tab, string> = {
     </nav>
 
     <CampAnnouncement v-if="announcement" :text="announcement" :level="announcementLevel" />
-    <CampWelcome v-if="showWelcome" :lang="lang" :initial="me" @done="onWelcome" />
+    <CampWelcome v-if="showWelcome" :lang="lang" :initial="me" :stickers="stickers.on.value" @done="onWelcome" />
   </div>
 </template>
 
@@ -368,6 +377,9 @@ const TAB_ICON: Record<Tab, string> = {
 .hero-soon { margin-top: 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .hero-soon > span:first-child { font-family: var(--serif); font-size: 30px; font-weight: 300; line-height: 1.25; }
 .hero-soon .hero-s { margin: 0; }
+/* Stickers on the cover photo's bottom edge, half on the photo. */
+.edge-stk { position: absolute; right: 18px; bottom: -22px; z-index: 1; }
+.edge-stk--thanks { right: 16px; bottom: -44px; }
 .staffbar { max-width: 40rem; margin: 0 auto; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .staffbar a { margin-left: 10px; }
 
@@ -436,6 +448,11 @@ const TAB_ICON: Record<Tab, string> = {
 </style>
 
 <style>
+/* Mascot stickers (CampSticker): off when the camper turned them off, and in
+   red mode so nothing bright breaks night vision. */
+.camp .mascot { pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.camp--nostick .mascot, .camp--red .mascot { display: none !important; }
+
 /* Type roles and small parts shared by the camp tab components. */
 .camp .r-lbl { font-size: 13px; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; color: var(--ink); }
 .camp .r-sec { font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--sec); }

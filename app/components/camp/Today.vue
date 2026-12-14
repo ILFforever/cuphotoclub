@@ -80,6 +80,7 @@ const tomorrow = computed(() => {
     <p v-if="view.delayMinutes" class="late" role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4M12 17h.01" /></svg>
       <span>{{ t(view.delayMinutes > 0 ? 'camp.app.late' : 'camp.app.early', { n: Math.abs(view.delayMinutes) }) }}</span>
+      <CampSticker name="flex" :h="52" class="stk-flex" />
     </p>
 
     <section class="now" aria-labelledby="today-now">
@@ -139,6 +140,7 @@ const tomorrow = computed(() => {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
         <span class="remind__t">{{ t('camp.app.lightsOutRow', { time: lights.time }) }}</span>
         <span class="r-sec num">{{ lights.left }}</span>
+        <CampSticker v-if="theme === 'dusk' || theme === 'dark'" name="sleep" :h="71" class="stk-sleep" />
       </div>
       <div v-if="tomorrow" class="remind__row">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v8M4.93 10.93l1.41 1.41M2 18h2M20 18h2M19.07 10.93l-1.41 1.41M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0" /></svg>
@@ -155,6 +157,7 @@ const tomorrow = computed(() => {
 
 <style scoped>
 .late {
+  position: relative;
   display: flex;
   gap: 12px;
   margin: 16px 16px 0;
@@ -182,7 +185,11 @@ const tomorrow = computed(() => {
 .nx__sub { display: block; }
 .nx__pill { margin-top: 8px; }
 .remind { margin-top: 16px; border-top: 8px solid var(--band); }
-.remind__row { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+/* Stickers stand on the top edge of the running-late notice and of the
+   lights-out row (clear of the full-day link's arrow above it). */
+.stk-flex { position: absolute; right: 10px; bottom: calc(100% - 7px); }
+.stk-sleep { position: absolute; right: 52px; bottom: calc(100% + 4px); }
+.remind__row { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .remind__row svg { width: 20px; height: 20px; flex: none; margin-top: 2px; fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .remind__t { flex: 1; font-weight: 500; }
 .remind__flv { display: block; font-weight: 400; }

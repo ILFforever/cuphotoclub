@@ -47,6 +47,14 @@ const dot = computed(() => {
   const x = xOf(km)
   return { x, y: yOf(x) }
 })
+// A climbing mascot stands on the trail just ahead of the dot (33×58).
+const STICKER_W = 33
+const STICKER_H = 58
+const sticker = computed(() => {
+  if (!dot.value) return null
+  const x = Math.min(dot.value.x + 12, 358 - STICKER_W)
+  return { x, y: yOf(x + STICKER_W / 2) + 2 - STICKER_H }
+})
 const id = useId()
 const PATH = 'M8 80 C40 79 70 72 100 62 C135 50 165 36 190 26 C202 21 210 19 217 18 L350 16'
 </script>
@@ -64,6 +72,16 @@ const PATH = 'M8 80 C40 79 70 72 100 62 C135 50 165 36 190 26 C202 21 210 19 217
       <circle cx="350" cy="16" r="4" class="climb__end" />
       <text x="112" y="76" class="climb__t">{{ t('camp.app.profileSteep') }}</text>
       <text x="300" y="40" class="climb__t" text-anchor="middle">{{ t('camp.app.profileFlat') }}</text>
+      <image
+        v-if="sticker"
+        class="mascot"
+        href="/events/phukradueng-2026/mascot-climb.webp"
+        :x="sticker.x"
+        :y="sticker.y"
+        :width="STICKER_W"
+        :height="STICKER_H"
+        aria-hidden="true"
+      />
       <circle v-if="dot" :cx="dot.x" :cy="dot.y" r="6" class="climb__dot" />
       <text x="0" y="104" class="climb__t climb__t--lbl">{{ t('camp.app.profileFoot') }}</text>
       <text x="217" y="104" class="climb__t climb__t--lbl" text-anchor="middle">{{ t('camp.app.profileTop') }}</text>
@@ -75,7 +93,10 @@ const PATH = 'M8 80 C40 79 70 72 100 62 C135 50 165 36 190 26 C202 21 210 19 217
 
 <style scoped>
 .climb { margin: 14px 0 0; }
-.climb svg { display: block; width: 100%; height: auto; max-width: 420px; }
+.climb svg { display: block; width: 100%; height: auto; max-width: 420px; overflow: visible; }
+/* Room above the drawing for the mascot when the dot is near the top. */
+.climb { padding-top: 34px; }
+:global(.camp--nostick) .climb, :global(.camp--red) .climb { padding-top: 0; }
 .climb__fill { fill: var(--trail-bg); }
 .climb__base { stroke: var(--trail-line); stroke-width: 1; }
 .climb__track { fill: none; stroke: var(--trail-line); stroke-width: 3; stroke-linecap: round; }
