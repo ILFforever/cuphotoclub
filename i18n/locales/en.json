@@ -2129,6 +2129,8 @@
       "phoneTitle": "Join with your phone number",
       "phoneLead": "Use the number you gave when you signed up for camp.",
       "openTitle": "Join the photo contest",
+      "openLead": "Enter your nickname and phone number. The same pair signs you in on another phone.",
+      "openClosed": "New people can't join now. If you joined before, use the same nickname and phone number.",
       "nameLabel": "Nickname",
       "signedIn": "Joined as",
       "categories": "Categories",
@@ -2172,6 +2174,24 @@
       "tied": "tied",
       "votes": "{n} vote | {n} votes",
       "revealKeys": "Tap or press → to go on · ← back"
+    },
+    "stickers": {
+      "arrange": "Arrange stickers",
+      "hint": "Drag a sticker onto an edge. Dashed lines are the edges it can stand on. Tap a sticker below to add it.",
+      "add": "Add {name}",
+      "smaller": "Smaller",
+      "bigger": "Bigger",
+      "flip": "Flip",
+      "remove": "Remove",
+      "reset": "Back to default",
+      "resetConfirm": "Drop this layout and go back to the page's default stickers?",
+      "discard": "Discard",
+      "done": "Done",
+      "save": "Save",
+      "saved": "Saved. Everyone sees this layout now.",
+      "saveFailed": "Couldn't save. Try again.",
+      "tooMany": "Up to {n} stickers per page",
+      "noEdges": "This page has no edges to stand on right now"
     }
   }
 }

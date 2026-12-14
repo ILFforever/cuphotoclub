@@ -11,6 +11,8 @@
 //
 // Two contests run on this page, each its own competition in admin: campers
 // (roster, campers vote) and staff and alumni (open, anyone votes).
+import type { CampStickerPlacement } from '~~/shared/campStickers'
+
 definePageMeta({ layout: 'camp' })
 
 const { t } = useI18n()
@@ -272,13 +274,19 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
+// Where the mascots stand until an admin arranges them (Arrange stickers).
+const STICKERS: CampStickerPlacement[] = [
+  { id: 'head', name: 'camera', edge: 'head:bottom', x: 0.92, h: 64, flip: false },
+  { id: 'rules', name: 'ok', edge: 'rules:top', x: 0.9, h: 52, flip: false }
+]
+
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
 const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/${id.value}/results`))
 </script>
 
 <template>
   <CampContestShell :theme="theme">
-    <div class="pg">
+    <CampStickerLayer page="contest" :defaults="STICKERS" class="pg">
       <!-- Missing or still a draft -->
       <section v-if="!comp" class="solo">
         <p class="r-meta">{{ t('camp.contest.kicker') }}</p>
@@ -288,11 +296,10 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
       </section>
 
       <template v-else>
-        <header class="head">
+        <header class="head" data-edge="head">
           <p class="r-meta head__k">{{ t('camp.contest.kicker') }} · <span class="head__phase">{{ t(`camp.contest.phase.${status}`) }}</span></p>
           <h1 class="ttl">{{ comp.title }}</h1>
           <p v-if="comp.description" class="r-sec head__lead">{{ comp.description }}</p>
-          <CampSticker name="camera" :h="64" class="stk stk--head" />
         </header>
 
         <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
@@ -333,15 +340,18 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 
           <template v-else-if="joinMode === 'open'">
             <h2 class="sec">{{ t('camp.contest.openTitle') }}</h2>
-            <p v-if="status !== 'submissions'" class="r-sub">{{ t('compete.openClosed') }}</p>
-            <form v-else class="form" @submit.prevent="join({ mode: 'open', name: nameInput })">
+            <p class="r-sub">{{ status === 'submissions' || status === 'voting' ? t('camp.contest.openLead') : t('camp.contest.openClosed') }}</p>
+            <form class="form" @submit.prevent="join({ mode: 'open', name: nameInput, phone })">
               <label class="field">
                 <span class="r-lbl">{{ t('camp.contest.nameLabel') }}</span>
                 <input v-model="nameInput" class="input" type="text" maxlength="80" required autocomplete="nickname">
               </label>
-              <button class="btn" type="submit" :disabled="joining || !nameInput.trim()">{{ t('compete.join') }}</button>
+              <label class="field">
+                <span class="r-lbl">{{ t('compete.phoneLabel') }}</span>
+                <input v-model="phone" class="input" type="tel" inputmode="tel" autocomplete="tel" required placeholder="08x-xxx-xxxx">
+              </label>
+              <button class="btn" type="submit" :disabled="joining || !nameInput.trim() || !phone">{{ joining ? t('compete.checking') : t('compete.join') }}</button>
             </form>
-            <button class="link" type="button" @click="setJoinMode('claim')">{{ t('compete.haveCode') }}</button>
           </template>
 
           <template v-else>
@@ -363,14 +373,13 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 
         <!-- ── Signed in ── -->
         <template v-else>
-          <div class="who">
+          <div class="who" data-edge="who">
             <p class="r-sec">
               {{ me.role === 'judge' ? t('compete.signedInJudge') : t('camp.contest.signedIn') }}
               <strong>{{ me.name }}</strong><span v-if="me.groupName"> · {{ me.groupName }}</span>
             </p>
             <button class="mini" type="button" @click="leave">{{ t('compete.notYou') }}</button>
           </div>
-          <p v-if="me.code" class="alert alert--quiet">{{ t('compete.saveCode') }} <strong class="code">{{ me.code }}</strong></p>
 
           <!-- Categories -->
           <nav v-if="questions.length > 1" class="cats" :aria-label="t('camp.contest.categories')">
@@ -453,7 +462,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
             </p>
 
             <p v-if="!galleryHere.length" class="alert alert--quiet">{{ t('compete.noEntries') }}</p>
-            <ul v-else class="grid">
+            <ul v-else class="grid" data-edge="photos">
               <li
                 v-for="entry in galleryHere"
                 :key="entry.id"
@@ -481,10 +490,8 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
         </template>
 
         <!-- Rules: the ones the site enforces, nothing it can't check. -->
-        <details v-if="active && status !== 'results'" class="rules">
+        <details v-if="active && status !== 'results'" class="rules" data-edge="rules">
           <summary class="rules__sum">
-            <!-- Inside the summary: a closed <details> hides everything else. -->
-            <CampSticker name="ok" :h="52" class="stk stk--rules" />
             <span class="r-lbl">{{ t('camp.contest.rules') }}</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </summary>
@@ -497,7 +504,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
           </ul>
         </details>
       </template>
-    </div>
+    </CampStickerLayer>
 
     <div v-if="viewer" class="viewer" role="dialog" aria-modal="true" @click="viewer = null">
       <p class="viewer__num">{{ t('camp.contest.photoNumber', { n: pad(viewer.number) }) }}</p>
@@ -547,9 +554,6 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 .head__phase { color: var(--accent); }
 .head__lead { margin-top: 2px; }
 
-.stk { position: absolute; z-index: 1; pointer-events: none; user-select: none; }
-.stk--head { right: 2px; bottom: -2px; }
-.stk--rules { right: 6px; bottom: calc(100% + 8px - 2px); }
 
 .card { padding: 22px 0 8px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .form { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }

@@ -4,6 +4,8 @@
 // laptop on the projector is signed in to the club admin).
 //
 // Keys: ← → category · space pause · G all photos / one photo · F full screen
+import type { CampStickerPlacement } from '~~/shared/campStickers'
+
 definePageMeta({ layout: 'camp' })
 
 const { t } = useI18n()
@@ -39,6 +41,10 @@ function setQuestion(step: number) {
   slide.value = 0
 }
 
+const STICKERS: CampStickerPlacement[] = [
+  { id: 'how', name: 'stars', edge: 'how:top', x: 0.75, h: 120, flip: false }
+]
+
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
 const contestUrl = ref('')
 
@@ -69,7 +75,7 @@ onBeforeUnmount(() => {
 
 <template>
   <CampContestShell theme="dusk">
-    <div class="scr">
+    <CampStickerLayer page="contest-screen" :defaults="STICKERS" class="scr">
       <p v-if="error" class="scr__msg">{{ t('camp.contest.screenAdminOnly') }}</p>
       <p v-else-if="!data" class="scr__msg">{{ t('camp.contest.loading') }}</p>
 
@@ -85,7 +91,7 @@ onBeforeUnmount(() => {
           </ul>
 
           <figure v-else-if="photo" class="one">
-            <img :key="photo.id" class="one__img" :src="photo.imageUrl" alt="">
+            <img :key="photo.id" class="one__img" data-edge="photo" :src="photo.imageUrl" alt="">
             <figcaption class="one__num">{{ pad(photo.number) }}</figcaption>
           </figure>
         </main>
@@ -96,13 +102,12 @@ onBeforeUnmount(() => {
           <h1 class="side__q">{{ question?.title }}</h1>
           <p class="r-sec">{{ t('camp.contest.photoCount', { n: photos.length }, photos.length) }}<template v-if="photo && !grid"> · {{ t('camp.contest.nowShowing', { n: pad(photo.number) }) }}</template></p>
 
-          <div class="voters">
+          <div class="voters" data-edge="voters">
             <b class="voters__n">{{ question?.voters ?? 0 }}</b>
             <span class="r-sec">{{ t('camp.contest.votersOf', { n: data.attendees }) }}</span>
           </div>
 
-          <div class="how">
-            <CampSticker name="stars" :h="120" class="stk stk--how" />
+          <div class="how" data-edge="how">
             <p class="how__k">{{ t('camp.contest.howTitle') }}</p>
             <p class="how__t">{{ t('camp.contest.howBody') }}</p>
             <p class="how__url">{{ contestUrl }}</p>
@@ -111,7 +116,7 @@ onBeforeUnmount(() => {
           <p class="keys r-meta">{{ t('camp.contest.screenKeys') }}<template v-if="paused"> · {{ t('camp.contest.paused') }}</template></p>
         </aside>
       </template>
-    </div>
+    </CampStickerLayer>
   </CampContestShell>
 </template>
 
@@ -189,8 +194,6 @@ onBeforeUnmount(() => {
   background: #F5F4F0;
   color: #1A1918;
 }
-.stk { position: absolute; z-index: 1; pointer-events: none; user-select: none; }
-.stk--how { right: 20px; bottom: calc(100% - 6px); }
 .how__k { font-size: 15px; font-weight: 600; }
 .how__t { font-size: 16px; line-height: 1.45; margin-top: 4px; }
 .how__url { font-size: 14px; margin-top: 10px; color: #5F5C55; overflow-wrap: anywhere; }

@@ -5,7 +5,11 @@ import { z } from 'zod'
 //   phone — roster attendee. Without `confirm` it only looks the number up and
 //           returns the name ("is this you?"); with `confirm` it signs in.
 //   judge — a judge's personal code.
-//   open  — open-mode attendee picking a display name; mints a claim code.
+//   open  — open-mode attendee: a nickname, plus a phone number when the
+//           page asks for one (the camp contest does). With a phone, the same
+//           nickname + phone signs back in on another device, and new people
+//           can join while voting is open too, one per phone number, so
+//           anyone can vote without having sent a photo. Mints a claim code.
 //   claim — open-mode attendee returning on another device with that code.
 //
 // Every path is a guessing oracle, so failures count against a per-IP lock
@@ -18,7 +22,7 @@ const bodySchema = z.discriminatedUnion('mode', [
     confirm: z.boolean().optional()
   }),
   z.object({ mode: z.literal('judge'), code: z.string().min(1).max(64) }),
-  z.object({ mode: z.literal('open'), name: z.string().trim().min(1).max(80) }),
+  z.object({ mode: z.literal('open'), name: z.string().trim().min(1).max(80), phone: z.string().max(32).optional() }),
   z.object({ mode: z.literal('claim'), code: z.string().min(1).max(64) })
 ])
 
@@ -78,11 +82,34 @@ export default defineEventHandler(async (event) => {
   }
 
   // open
-  if (competition.accessMode !== 'open' || competition.status !== 'submissions') {
-    throw createError({ statusCode: 403, message: 'ไม่เปิดรับผู้เข้าร่วมใหม่แล้ว' })
-  }
+  if (competition.accessMode !== 'open') notFound()
   const existing = await currentParticipant(event, competition)
   if (existing) return { ok: true, signedIn: true }
+
+  const phone = body.phone ? normalizePhone(body.phone) : ''
+  if (body.phone && !phone) throw createError({ statusCode: 400, message: 'เบอร์โทรไม่ถูกต้อง' })
+  if (phone) {
+    const [row] = await db
+      .select()
+      .from(schema.competitionParticipants)
+      .where(and(
+        eq(schema.competitionParticipants.competitionId, competition.id),
+        eq(schema.competitionParticipants.phone, phone),
+        eq(schema.competitionParticipants.role, 'attendee')
+      ))
+      .limit(1)
+    if (row) {
+      // Coming back: the nickname has to match the one given with this phone.
+      if (row.name.trim().toLowerCase() !== body.name.trim().toLowerCase()) return miss()
+      await rememberParticipant(event, competition.id, row.id)
+      return { ok: true, signedIn: true }
+    }
+  }
+
+  // New people: while photos are coming in, or, with a phone number, while
+  // voting is open too.
+  const joinable = competition.status === 'submissions' || (competition.status === 'voting' && !!phone)
+  if (!joinable) throw createError({ statusCode: 403, message: 'ไม่เปิดรับผู้เข้าร่วมใหม่แล้ว' })
   const code = generateClaimCode()
   const [created] = await db
     .insert(schema.competitionParticipants)
@@ -91,6 +118,7 @@ export default defineEventHandler(async (event) => {
       competitionId: competition.id,
       role: 'attendee',
       name: body.name,
+      phone: phone || null,
       codeHash: await hashClaimCode(code)
     })
     .returning()

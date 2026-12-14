@@ -4,6 +4,8 @@
 // the contest is in its results phase; admins can open it earlier to rehearse.
 //
 // Keys: → next · ← back
+import type { CampStickerPlacement } from '~~/shared/campStickers'
+
 definePageMeta({ layout: 'camp' })
 
 const { t } = useI18n()
@@ -84,6 +86,10 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
+const STICKERS: CampStickerPlacement[] = [
+  { id: 'below', name: 'thanks', edge: 'below:top', x: 0.85, h: 130, flip: false }
+]
+
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
 function score(row: Row) {
   const s = data.value?.competition.scoring
@@ -98,7 +104,7 @@ function byline(row: Row) {
 
 <template>
   <CampContestShell theme="dusk">
-    <div class="res" @click="next">
+    <CampStickerLayer page="contest-results" :defaults="STICKERS" class="res" @click="next">
       <section v-if="error || !data" class="msg">
         <p class="r-meta">{{ t('camp.contest.kicker') }}</p>
         <h1 class="ttl">{{ t('compete.resultsNotYet') }}</h1>
@@ -126,7 +132,7 @@ function byline(row: Row) {
         <!-- Places, lowest first; the newest one big -->
         <section v-else-if="current && top" class="show">
           <figure class="show__ph">
-            <img :key="top.rows[0]!.id" :src="top.rows[0]!.imageUrl" alt="">
+            <img :key="top.rows[0]!.id" data-edge="photo" :src="top.rows[0]!.imageUrl" alt="">
           </figure>
           <div class="show__side">
             <p class="r-meta">{{ current.question.title }}</p>
@@ -139,8 +145,7 @@ function byline(row: Row) {
               <p class="r-meta">{{ score(row) }}</p>
             </template>
 
-            <div v-if="below.length" class="below">
-              <CampSticker name="thanks" :h="130" class="stk stk--below" />
+            <div v-if="below.length" class="below" data-edge="below">
               <p v-for="place in below" :key="place.rank" class="below__row r-sec">
                 <b>{{ t('camp.contest.place', { n: place.rank }) }}</b>
                 · {{ place.rows.map(r => t('camp.contest.photoNumber', { n: pad(r.number) })).join(', ') }}
@@ -152,7 +157,7 @@ function byline(row: Row) {
 
         <p class="keys r-meta">{{ t('camp.contest.revealKeys') }}</p>
       </template>
-    </div>
+    </CampStickerLayer>
   </CampContestShell>
 </template>
 
@@ -204,8 +209,6 @@ function byline(row: Row) {
 
 /* Places already shown sit under a line, the thanks mascot standing on it. */
 .below { position: relative; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.stk { position: absolute; z-index: 1; pointer-events: none; user-select: none; }
-.stk--below { right: 0; bottom: calc(100% - 5px); }
 .below__row { font-size: 16px; }
 .below__row b { font-weight: 600; color: var(--ink); }
 
