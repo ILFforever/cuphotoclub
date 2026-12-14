@@ -173,10 +173,10 @@ const chev = 'm6 9 6 6 6-6'
 .d0__sub { display: block; }
 .prep-fold { border-top: 8px solid var(--band); border-bottom: 0; }
 .prep-fold--next { border-top: 1px solid var(--line); }
-.prep-fold > summary { min-height: 64px; padding: 10px 16px; }
+.prep-fold.fold > summary { min-height: 64px; padding: 10px 16px; }
 .prep-fold > summary b { display: block; font-weight: 500; }
 .prep-fold > summary .r-sec { display: block; }
-.facts { margin: 0; padding: 0 16px 16px; }
+.fold__body.facts { margin: 0; padding: 0 16px 16px; }
 .facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .facts > div:last-child { border-bottom: 0; }
 .facts dt { color: var(--sub); }
