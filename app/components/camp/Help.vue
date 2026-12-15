@@ -27,13 +27,20 @@ const staffGroups = computed(() => {
   const out = nums.map(n => ({
     key: `g${n}`,
     label: t('camp.app.welcome.groupN', { n }),
+    short: String(n),
     color: GROUP_COLORS[n] ?? 'var(--sub)',
     mine: group.value === n,
     people: list.filter(c => c.group === n)
   }))
   const rest = list.filter(c => typeof c.group !== 'number')
-  if (rest.length) out.push({ key: 'other', label: t('camp.app.otherContacts'), color: 'var(--sub)', mine: false, people: rest })
+  if (rest.length) out.push({ key: 'other', label: t('camp.app.otherContacts'), short: t('camp.app.otherShort'), color: 'var(--sub)', mine: false, people: rest })
   return out
+})
+// One group at a time: your own group first, then whichever tab you tap.
+const pickedGroup = ref<string | null>(null)
+const openGroup = computed(() => {
+  const list = staffGroups.value
+  return list.find(g => g.key === pickedGroup.value) ?? list.find(g => g.mine) ?? list[0] ?? null
 })
 const isNurse = (c: CampContact) => /พยาบาล|nurse|first aid/i.test(c.role ?? '')
 const { t, tm, rt } = useI18n()
@@ -69,16 +76,30 @@ const chev = 'm6 9 6 6 6-6'
             <span>{{ t('camp.app.staffNums') }}</span>
             <span class="r-sec">{{ contactsLoading ? t('camp.app.contactsLoading') : t('camp.app.contactsEmpty') }}</span>
           </li>
-          <li v-for="g in staffGroups" :key="g.key">
-            <details class="fold grp" :open="g.mine || undefined">
-              <summary>
+          <li v-if="staffGroups.length" class="grp">
+            <div class="grp__tabs" role="tablist" :aria-label="t('camp.app.teamTitle')">
+              <button
+                v-for="g in staffGroups"
+                :id="`grp-tab-${g.key}`"
+                :key="g.key"
+                type="button"
+                role="tab"
+                class="grp__tab"
+                :aria-selected="g.key === openGroup?.key"
+                :aria-controls="`grp-panel-${g.key}`"
+                @click="pickedGroup = g.key"
+              >
                 <span class="grp__sw" :style="red ? undefined : { background: g.color }" aria-hidden="true" />
-                <span>{{ g.label }}<span class="r-sub fold__sum">{{ t('camp.app.staffCount', { n: g.people.length }) }}</span></span>
-                <span v-if="g.mine" class="team__tag">{{ t('camp.app.yourGroup') }}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
-              </summary>
+                {{ g.short }}
+              </button>
+            </div>
+            <div v-if="openGroup" :id="`grp-panel-${openGroup.key}`" role="tabpanel" :aria-labelledby="`grp-tab-${openGroup.key}`">
+              <p class="grp__head r-sub">
+                {{ openGroup.label }} · {{ t('camp.app.staffCount', { n: openGroup.people.length }) }}
+                <span v-if="openGroup.mine" class="team__tag">{{ t('camp.app.yourGroup') }}</span>
+              </p>
               <ul class="grp__list">
-                <li v-for="(c, i) in g.people" :key="i" class="grp__row">
+                <li v-for="(c, i) in openGroup.people" :key="i" class="grp__row">
                   <a class="team__tel" :href="`tel:${c.phone}`">{{ c.name }}</a>
                   <span class="r-sec grp__line">
                     <svg v-if="isNurse(c)" class="grp__nurse" viewBox="0 0 24 24" role="img" :aria-label="t('camp.app.nurseIcon')"><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 8v8M8 12h8" /></svg>
@@ -86,7 +107,7 @@ const chev = 'm6 9 6 6 6-6'
                   </span>
                 </li>
               </ul>
-            </details>
+            </div>
           </li>
         </template>
         <template v-else>
@@ -213,10 +234,27 @@ const chev = 'm6 9 6 6 6-6'
 .team--sign { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .team--sign > span .r-sub { display: block; }
 .team--sign .pill { flex: none; }
-.grp.fold { border-bottom: 0; }
-.grp > summary { gap: 10px; }
-.grp__sw { width: 12px; height: 12px; flex: none; border-radius: 4px; background: var(--sub); }
-.grp__list { list-style: none; margin: 0; padding: 0 0 10px 22px; }
+.grp { padding: 12px 0 4px; }
+.grp__tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.grp__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sec);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.grp__tab[aria-selected='true'] { border-color: var(--ink); color: var(--ink); font-weight: 500; }
+.grp__tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.grp__sw { width: 10px; height: 10px; flex: none; border-radius: 3px; background: var(--sub); }
+.grp__head { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 0; }
+.grp__list { list-style: none; margin: 0; padding: 0 0 8px; }
 .grp__row { display: flex; flex-direction: column; padding: 8px 0; }
 .grp__line { display: flex; align-items: center; gap: 6px; }
 .grp__nurse { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--emerg-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
