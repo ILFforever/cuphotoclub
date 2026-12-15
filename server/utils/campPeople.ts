@@ -30,16 +30,26 @@ function campSession(event: H3Event) {
   })
 }
 
-// Nicknames are typed by hand: ignore case, spaces and a leading น้อง/พี่.
+// Nicknames are typed by hand, in Thai or English. Ignore case, spaces,
+// dots and dashes, a leading น้อง/พี่, Thai tone marks, and a silent letter
+// with its ์, so มิ้นท์, มิ้น and มิน are one name, as are "Mint" and "mint".
 export function nickKey(input: string) {
-  return String(input || '').normalize('NFC').toLowerCase().replace(/\s+/g, '').replace(/^(น้อง|พี่)/, '')
+  return String(input || '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\s.\-_'"()]/g, '')
+    .replace(/^(น้อง|พี่)/, '')
+    .replace(/.\u0E4C/g, '')
+    .replace(/[\u0E48-\u0E4B]/g, '')
 }
 
-function nickMatches(typed: string, stored: string) {
+function nickMatches(typed: string, ...stored: Array<string | null>) {
   const a = nickKey(typed)
-  const b = nickKey(stored)
-  if (a.length < 2 || !b) return false
-  return a === b || b.includes(a)
+  if (a.length < 2) return false
+  return stored.some((s) => {
+    const b = nickKey(s ?? '')
+    return !!b && (a === b || b.includes(a))
+  })
 }
 
 export interface CampPerson { name: string, groupName: string | null, kind: 'person' | 'contact' }
@@ -72,7 +82,7 @@ export async function campSignIn(event: H3Event, nickname: string, phoneInput: s
   const phone = normalizePhone(phoneInput)
   const person = phone ? await findPerson(phone) : null
   const contact = phone && !person ? await findContact(phone) : null
-  const match = person && nickMatches(nickname, person.name)
+  const match = person && nickMatches(nickname, person.name, person.altName)
     ? { id: person.id, kind: 'person' as const, name: person.name, groupName: person.groupName }
     : contact && nickMatches(nickname, contact.name)
       ? { id: contact.id, kind: 'contact' as const, name: contact.name, groupName: contact.groupName }
@@ -142,6 +152,59 @@ export function parseCampContacts(text: string) {
       role: role?.slice(0, 120) ?? null,
       phone: normalizePhone(fields[phoneIndex]!),
       groupName: groupName ? (/^\d+$/.test(groupName) ? `กลุ่ม ${groupName}` : groupName).slice(0, 80) : null
+    })
+  }
+  return { rows, skipped }
+}
+
+// The camp list from a pasted sheet. With a header row, the camper's own
+// phone, group and every nickname column are picked by header (staff columns
+// skipped), so a sheet with a Thai and an English nickname keeps both. Other
+// columns are ignored and never stored. Without a header, parseRoster's
+// one-person-per-line reading is used.
+export function parseCampPeople(text: string) {
+  const lines = text.split(/\r?\n/)
+  const first = lines.findIndex(line => line.trim())
+  const split = (line: string) => (line.includes('\t') ? line.split('\t') : line.split(','))
+    .map(f => f.trim().replace(/^"|"$/g, '').trim())
+  const header = first === -1 ? [] : split(lines[first]!).map(c => c.toLowerCase().replace(/\s+/g, ' ').trim())
+  const isStaff = (c: string) => /พี่|staff/.test(c)
+  const find = (test: (c: string) => boolean) => header.findIndex(c => c && test(c))
+  let phoneCol = find(c => /เบอร์ลูกค่าย|camper.*(phone|tel)/.test(c))
+  if (phoneCol === -1) phoneCol = find(c => /phone|เบอร์|โทร|tel/.test(c) && !isStaff(c))
+  const nickCols = header.map((c, i) => (c && /ชื่อเล่น|nick/.test(c) && !isStaff(c) ? i : -1)).filter(i => i !== -1)
+  const nameCol = find(c => /ชื่อ|name/.test(c) && !/ชื่อเล่น|nick/.test(c) && !isStaff(c))
+  const groupCol = find(c => /^(กลุ่ม|group|กรุ๊ป)$/.test(c))
+
+  if (phoneCol === -1 || (!nickCols.length && nameCol === -1)) {
+    const { rows, skipped } = parseRoster(text)
+    return { rows: rows.map(r => ({ ...r, altName: null as string | null })), skipped }
+  }
+
+  const rows: Array<{ name: string, altName: string | null, phone: string, groupName: string | null }> = []
+  const skipped: string[] = []
+  const seen = new Set<string>()
+  let group: string | null = null
+  for (const raw of lines.slice(first + 1)) {
+    if (!raw.trim()) continue
+    const fields = split(raw)
+    const cell = (i: number) => (i === -1 ? '' : fields[i] || '')
+    const g = cell(groupCol)
+    if (g) group = /^\d+$/.test(g) ? `กลุ่ม ${g}` : g
+    const phone = normalizePhone(cell(phoneCol))
+    const nicks = nickCols.map(cell).filter(Boolean)
+    const name = nicks[0] || cell(nameCol)
+    if (!fields.some(Boolean)) continue
+    if (!phone || !name || seen.has(phone)) {
+      skipped.push(raw.trim())
+      continue
+    }
+    seen.add(phone)
+    rows.push({
+      name: name.slice(0, 120),
+      altName: nicks[1]?.slice(0, 120) || null,
+      phone,
+      groupName: group?.slice(0, 80) || null
     })
   }
   return { rows, skipped }

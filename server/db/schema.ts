@@ -571,6 +571,8 @@ export const campPeople = sqliteTable('camp_people', {
   id: text('id').primaryKey(), // uuid
   event: text('event').notNull(),
   name: text('name').notNull(),
+  // The nickname in the other script, when the sheet has both (Thai and English).
+  altName: text('alt_name'),
   phone: text('phone').notNull(),
   groupName: text('group_name'),
   createdAt

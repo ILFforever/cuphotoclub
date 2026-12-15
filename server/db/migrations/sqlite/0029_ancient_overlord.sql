@@ -1,0 +1,1 @@
+ALTER TABLE `camp_people` ADD `alt_name` text;

@@ -537,7 +537,7 @@
     "title": "Phu Kradueng camp",
     "lead": "Campers sign in on the camp site with their nickname and phone. The contacts below show only to people on the list. Guests see no numbers.",
     "peopleTitle": "Who can sign in",
-    "peopleHint": "Paste the whole Group tab from the One Sheet, header row included. Only nickname, phone and group are kept. Saving replaces the whole list.",
+    "peopleHint": "Paste the whole Group tab from the One Sheet, header row included. Only nicknames (a Thai and an English column both work), phone and group are kept. Saving replaces the whole list.",
     "peopleCount": "{n} people now",
     "contactsTitle": "Emergency contacts",
     "contactsHint": "One per line: name, role, phone, group (role and group optional), shown in the order pasted. Staff whose number is here can sign in too. Saving replaces the whole list.",
