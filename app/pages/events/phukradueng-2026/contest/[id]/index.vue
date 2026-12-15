@@ -563,7 +563,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--bg);
   color: var(--ink);
   font: inherit;
@@ -581,7 +581,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   min-height: 48px;
   padding: 0 20px;
   border: 1px solid var(--fill);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--fill);
   color: var(--on-fill);
   font: inherit;
@@ -598,7 +598,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--sec);
   font: inherit;
@@ -661,7 +661,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -728,7 +728,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 .tile__vote {
   min-height: 40px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
