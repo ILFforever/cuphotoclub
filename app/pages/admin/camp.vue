@@ -9,6 +9,7 @@ const localePath = useLocalePath()
 
 interface CampAdmin {
   people: number
+  peopleList: Array<{ name: string, altName: string | null, phone: string, groupName: string | null }>
   contacts: Array<{ name: string, role: string | null, phone: string, groupName: string | null }>
 }
 interface SaveResult { imported: number, skippedCount: number, skipped: string[] }
@@ -79,6 +80,24 @@ function showPhone(p: string) {
       <ul v-if="notes.people?.skipped.length" class="skipped">
         <li v-for="(line, i) in notes.people.skipped" :key="i">{{ line }}</li>
       </ul>
+      <table v-if="data?.peopleList.length" class="list">
+        <thead>
+          <tr>
+            <th>{{ t('adminCamp.colGroup') }}</th>
+            <th>{{ t('adminCamp.colNick') }}</th>
+            <th>{{ t('adminCamp.colAlt') }}</th>
+            <th class="num">{{ t('adminCamp.colPhone') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(p, i) in data.peopleList" :key="i">
+            <td>{{ p.groupName }}</td>
+            <td>{{ p.name }}</td>
+            <td :class="{ none: !p.altName }">{{ p.altName || t('adminCamp.altNone') }}</td>
+            <td class="num">{{ showPhone(p.phone) }}</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
     <section class="panel">
@@ -135,6 +154,9 @@ function showPhone(p: string) {
 .note--err { color: var(--accent); }
 .skipped { margin: 0.8rem 0 0; padding-left: 1.1rem; font-family: ui-monospace, monospace; font-size: 0.64rem; color: var(--muted); }
 .list { width: 100%; border-collapse: collapse; margin-top: 1.4rem; font-size: 0.8rem; }
+.list th { padding: 0 0.6rem 0.5rem 0; text-align: left; font-weight: 400; font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.list th.num { text-align: right; }
+.list .none { color: var(--muted); }
 .list td { padding: 0.55rem 0.6rem 0.55rem 0; border-top: 1px solid var(--subtle); }
 .list .num { font-variant-numeric: tabular-nums; text-align: right; }
 @media (max-width: 720px) { .admin-wrap { padding: 2rem 1rem 4rem; } }
