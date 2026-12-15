@@ -138,7 +138,7 @@ async function signOut() {
 const pageTitle = computed(() => (tab.value ? t(`camp.app.tabs.${tab.value}`) : ''))
 
 // Background of the page behind the app, and the phone's status bar colour.
-const BG: Record<string, string> = { day: '#FFFFFF', dusk: '#1A1918', dark: '#111315', red: '#000000' }
+const BG: Record<string, string> = { day: '#FFFFFF', dusk: '#1E1611', dark: '#111315', red: '#000000' }
 const bg = computed(() => BG[theme.value]!)
 const bgStyle = computed(() => `background:${bg.value}`)
 useHead({
@@ -354,29 +354,31 @@ const TAB_ICON: Record<Tab, string> = {
   padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   transition: background-color 0.6s ease, color 0.6s ease;
 }
-/* Dusk uses the club's own dark and pink. */
+/* Dusk is golden hour: warm brown with an orange accent. */
 .camp--dusk {
-  --bg: #1A1918;
-  --ink: #F5F4F0;
-  --sec: #E4E1D8;
-  --sub: #A9A69C;
-  --flv: #E3D9CC;
-  --line: #34312D;
-  --band: #24221F;
-  --accent: #FF5C9A;
-  --fill: #E8186E;
-  --chip-on: #F5F4F0;
-  --chip-on-ink: #1A1918;
-  --now-bg: #2A1D22;
-  --tool-line: #3C3833;
-  --trail: #8CC4A4;
-  --trail-bg: #23302A;
-  --trail-line: #3E4A43;
-  --warn-bg: #3A2C17;
-  --warn-ink: #F4D9A6;
+  --bg: #1E1611;
+  --ink: #FBF0E4;
+  --sec: #EFD9C3;
+  --sub: #BC9F86;
+  --flv: #F5C894;
+  --line: #3E2D22;
+  --band: #2A1F18;
+  --accent: #FF9B45;
+  --fill: #FF9B45;
+  --on-fill: #1E1611;
+  --chip-on: #FBF0E4;
+  --chip-on-ink: #1E1611;
+  --now-bg: #3A2517;
+  --tool-line: #4A3628;
+  --trail: #B5CF94;
+  --trail-bg: #262A1C;
+  --trail-line: #444A36;
+  --warn-bg: #45301A;
+  --warn-ink: #F8DDB0;
   --warn-icon: #F2B85C;
-  --emerg-bg: #3E1F24;
-  --emerg-ink: #F7B9B9;
+  --emerg-bg: #45211B;
+  --emerg-ink: #F8BBA8;
+  --hero-shade: rgba(52, 22, 4, 0.78);
 }
 .camp--dark {
   --bg: #111315;
@@ -595,7 +597,7 @@ const TAB_ICON: Record<Tab, string> = {
 .camp--sep .sec-new { display: block; }
 .camp--sep { --band-w: 12px; }
 .camp--sep.camp--day { --band: #ECEBE7; }
-.camp--sep.camp--dusk { --band: #2B2926; }
+.camp--sep.camp--dusk { --band: #2E2219; }
 .camp--sep.camp--dark { --band: #1F2226; }
 .camp--sep.camp--red { --band: #170605; }
 .camp.camp--sep h2.r-lbl, .camp.camp--sep h3.r-lbl {

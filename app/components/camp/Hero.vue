@@ -35,7 +35,7 @@ const cover = useCampCover(toRef(props, 'set'))
 .hero-wrap { position: relative; }
 .hero { position: relative; overflow: hidden; color: #FFFFFF; background: #1A1918; }
 .hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.7) 100%); }
+.hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 40%, var(--hero-shade, rgba(0, 0, 0, 0.7)) 100%); }
 .hero__top {
   position: absolute;
   top: env(safe-area-inset-top, 0px);
