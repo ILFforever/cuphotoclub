@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// During camp: each hiking day's route, drawn from the side and as a list of
-// stops, plus what's near the lodging. The offline map (MapLibre with an
+// During camp: each hiking day's route as a list of stops, plus what's near the lodging. The offline map (MapLibre with an
 // OpenStreetMap extract) waits for its packages to be approved.
 import type { CampDay } from '~~/shared/camp2026'
 import { CAMP_DAYS, CAMP_NEARBY, CAMP_PARK_HOURS, CAMP_ROUTES } from '~~/shared/camp2026'
@@ -28,10 +27,7 @@ const nearby = computed(() => {
     <CampDayChips v-model="day" :days="DAYS" :lang="lang" :label="t('camp.app.tabs.trails')" />
     <CampSunLine :day="day" />
 
-    <section v-if="routes[0]" class="side" aria-labelledby="trail-side">
-      <h2 id="trail-side" class="r-lbl">{{ t('camp.app.routeOfDay', { n }) }}</h2>
-      <CampRouteSide :route="routes[0]" :lang="lang" />
-      <p class="r-sub side__note">{{ t('camp.app.routeNote') }}</p>
+    <section class="side">
       <a class="maps" :href="mapsUrl" target="_blank" rel="noopener">
         <span>{{ t('camp.app.mapOpen') }}<span class="r-sub">{{ t('camp.app.mapsOnline') }}</span></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
@@ -88,17 +84,13 @@ const nearby = computed(() => {
 </template>
 
 <style scoped>
-.side { padding: 16px 16px 4px; }
-.side .r-lbl { margin-bottom: 8px; }
-.side__note { margin-top: 6px; }
+.side { padding: 4px 16px; }
 .maps {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 8px;
   padding: 12px 0;
-  border-top: 1px solid var(--line);
   text-decoration: none;
   font-weight: 500;
 }
