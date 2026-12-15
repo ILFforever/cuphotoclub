@@ -567,7 +567,7 @@ const TAB_ICON: Record<Tab, string> = {
 .camp--sep.camp--dark { --band: #1F2226; }
 .camp--sep.camp--red { --band: #170605; }
 .camp.camp--sep h2.r-lbl, .camp.camp--sep h3.r-lbl {
-  font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: 0; color: var(--ink); margin: 0 0 12px;
+  font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: var(--ink); margin: 0 0 12px;
 }
 .camp.camp--sep .route > p.r-lbl { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
 .camp.camp--sep .d0,
