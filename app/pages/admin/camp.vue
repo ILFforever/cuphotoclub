@@ -49,6 +49,32 @@ async function save(kind: 'people' | 'contacts') {
   }
 }
 
+// Other spellings ("ไอซ์ = Ice"), so campers can type either.
+const spellText = ref('')
+const spellBusy = ref(false)
+const spellNote = ref<{ tone: 'ok' | 'err', text: string, rest: string[] } | null>(null)
+async function saveSpellings() {
+  spellBusy.value = true
+  spellNote.value = null
+  try {
+    const res = await $fetch<{ updated: number, unmatched: string[], skipped: string[] }>('/api/admin/camp/spellings', {
+      method: 'POST',
+      body: { text: spellText.value }
+    })
+    const rest = [...res.unmatched, ...res.skipped]
+    spellNote.value = { tone: 'ok', text: t('adminCamp.spellSaved', { n: res.updated }) + (rest.length ? ` · ${t('adminCamp.spellMissed', { n: rest.length })}` : ''), rest }
+    spellText.value = ''
+    await refresh()
+  }
+  catch (err) {
+    const message = (err as { data?: { message?: string } })?.data?.message
+    spellNote.value = { tone: 'err', text: message || t('adminCamp.error'), rest: [] }
+  }
+  finally {
+    spellBusy.value = false
+  }
+}
+
 function showPhone(p: string) {
   return p.length === 10 ? `${p.slice(0, 3)}-${p.slice(3, 6)}-${p.slice(6)}` : p
 }
@@ -98,6 +124,23 @@ function showPhone(p: string) {
           </tr>
         </tbody>
       </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2>{{ t('adminCamp.spellTitle') }}</h2>
+        <p>{{ t('adminCamp.spellHint') }}</p>
+      </div>
+      <textarea v-model="spellText" class="input" rows="5" spellcheck="false" placeholder="ไอซ์ = Ice" />
+      <div class="actions">
+        <button type="button" class="btn btn--primary" :disabled="spellBusy || !spellText.trim()" @click="saveSpellings">
+          {{ spellBusy ? t('adminCamp.saving') : t('adminCamp.save') }}
+        </button>
+        <p v-if="spellNote" class="note" :class="`note--${spellNote.tone}`">{{ spellNote.text }}</p>
+      </div>
+      <ul v-if="spellNote?.rest.length" class="skipped">
+        <li v-for="(line, i) in spellNote.rest" :key="i">{{ line }}</li>
+      </ul>
     </section>
 
     <section class="panel">

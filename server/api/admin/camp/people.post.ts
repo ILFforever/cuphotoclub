@@ -14,6 +14,11 @@ export default defineEventHandler(async (event) => {
   if (!rows.length) throw createError({ statusCode: 400, message: 'ไม่พบรายชื่อที่มีเบอร์โทร' })
   if (rows.length > 3000) throw createError({ statusCode: 400, message: 'Too many rows (max 3000).' })
 
+  // Keep other spellings added in Admin for campers still on the list.
+  const before = await db.select({ phone: schema.campPeople.phone, altName: schema.campPeople.altName })
+    .from(schema.campPeople).where(eq(schema.campPeople.event, CAMP_EVENT))
+  const keptAlt = new Map(before.filter(r => r.altName).map(r => [r.phone, r.altName]))
+
   await db.delete(schema.campPeople).where(eq(schema.campPeople.event, CAMP_EVENT))
   // D1 caps a statement at 100 bound parameters; 6 per row → 16 rows.
   const BATCH = 16
@@ -22,7 +27,7 @@ export default defineEventHandler(async (event) => {
       id: crypto.randomUUID(),
       event: CAMP_EVENT,
       name: row.name,
-      altName: row.altName,
+      altName: row.altName ?? keptAlt.get(row.phone) ?? null,
       phone: row.phone,
       groupName: row.groupName
     })))

@@ -48,7 +48,7 @@ function nickMatches(typed: string, ...stored: Array<string | null>) {
   if (a.length < 2) return false
   return stored.some((s) => {
     const b = nickKey(s ?? '')
-    return !!b && (a === b || b.includes(a))
+    return !!b && (a === b || b.includes(a) || (b.length >= 2 && a.includes(b)) || soundsAlike(typed, s))
   })
 }
 
@@ -208,4 +208,66 @@ export function parseCampPeople(text: string) {
     })
   }
   return { rows, skipped }
+}
+
+// English nicknames are spelled many ways ("Pordee", "Porde", "Pordy").
+// Two Latin spellings match when their rough sound skeletons start alike and
+// differ by at most one letter. Thai nicknames match through nickKey, and a
+// camper's English form comes from the sheet or Admin > Other spellings.
+function latinSound(input: string) {
+  return String(input || '').toLowerCase().replace(/[^a-z]/g, '')
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/([^aeiouy])e$/, '$1')
+    .replace(/ph/g, 'p').replace(/th/g, 't').replace(/kh/g, 'k').replace(/ck/g, 'k')
+    .replace(/ch|sh|j|c/g, (m: string) => (m === 'c' ? 'k' : 'c'))
+    .replace(/g/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks').replace(/z/g, 's').replace(/v/g, 'w')
+}
+
+// Vowels and w/y to one "a", doubles once, an ending h dropped, and an
+// ending d/b said as t/p the Thai way.
+export function soundKey(input: string | null | undefined) {
+  return latinSound(String(input || '')).replace(/[aeiouyw]+/g, 'a').replace(/(.)\1+/g, '$1').replace(/h$/, '')
+    .replace(/d$/, 't').replace(/b$/, 'p')
+}
+
+function editDistance(a: string, b: string) {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]!
+    row[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const cur = row[j]!
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+      prev = cur
+    }
+  }
+  return row[b.length]!
+}
+
+export function soundsAlike(a: string | null | undefined, b: string | null | undefined) {
+  if (!/^[\x20-\x7E]+$/.test(a || '') || !/^[\x20-\x7E]+$/.test(b || '')) return false
+  const x = soundKey(a)
+  const y = soundKey(b)
+  if (x.length < 2 || y.length < 2) return false
+  if (x === y) return true
+  // Allow one letter off once the names are long enough to tell apart.
+  return x[0] === y[0] && Math.min(x.length, y.length) >= 4 && editDistance(x, y) <= 1
+}
+
+// Admin > Other spellings: lines like "ไอซ์ = Ice" (or tab-separated). Each
+// line gives the camper with either name their other spelling.
+export function parseSpellings(text: string) {
+  const pairs: Array<[string, string]> = []
+  const skipped: string[] = []
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const parts = line.split(/\s*(?:=|\t|,|→|->)\s*/).map(x => x.trim()).filter(Boolean)
+    if (parts.length !== 2) {
+      skipped.push(line)
+      continue
+    }
+    pairs.push([parts[0]!.slice(0, 120), parts[1]!.slice(0, 120)])
+  }
+  return { pairs, skipped }
 }
