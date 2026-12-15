@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // First visit: a welcome over the cover photo, then a nickname and a group 1–5 (staff pick their group too),
 // kept on this phone only (no camper list is published). Skip keeps it empty.
+// With `signin` on, it asks for nickname + phone instead and checks them against
+// the camp list on the server (server/utils/campPeople.ts); the group comes from
+// the list. Anyone can continue as a guest, who sees no staff numbers.
 // It also asks whether to show the mascot stickers (on unless turned off).
 import { CAMP_COVERS, CAMP_DEPART, CAMP_GROUPS } from '~~/shared/camp2026'
 import type { CampMe, CampLang } from '~/composables/useCamp'
 
-const props = defineProps<{ lang: CampLang, initial?: CampMe | null, stickers: boolean }>()
+const props = defineProps<{ lang: CampLang, initial?: CampMe | null, stickers: boolean, signin?: boolean }>()
 const emit = defineEmits<{ done: [me: CampMe, stickers: boolean] }>()
 const { t, locale } = useI18n()
 const switchLocalePath = useSwitchLocalePath()
@@ -21,10 +24,34 @@ const departs = computed(() => t('camp.app.departs', {
   time: CAMP_DEPART.time
 }))
 
-function submit() {
+const phone = ref('')
+const checking = ref(false)
+const signError = ref<'notFound' | 'locked' | 'offline' | null>(null)
+const phoneOk = computed(() => phone.value.replace(/\D/g, '').length >= 9)
+
+async function submit() {
   if (!trimmed.value) return
-  emit('done', { name: trimmed.value, group: group.value }, showStickers.value)
+  if (!props.signin) {
+    emit('done', { name: trimmed.value, group: group.value }, showStickers.value)
+    return
+  }
+  if (!phoneOk.value || checking.value) return
+  checking.value = true
+  signError.value = null
+  try {
+    const res = await $fetch<{ name: string, group: number | null }>('/api/events/phukradueng-2026/me/signin', {
+      method: 'POST',
+      body: { nickname: trimmed.value, phone: phone.value }
+    })
+    emit('done', { name: trimmed.value, group: res.group, signed: true }, showStickers.value)
+  } catch (err) {
+    const code = (err as { statusCode?: number })?.statusCode
+    signError.value = code === 404 ? 'notFound' : code === 429 ? 'locked' : 'offline'
+  } finally {
+    checking.value = false
+  }
 }
+function guest() { emit('done', { name: trimmed.value, group: null, signed: false }, showStickers.value) }
 function skip() { emit('done', { name: '', group: null }, showStickers.value) }
 
 const dialog = ref<HTMLElement | null>(null)
@@ -59,13 +86,20 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
         <p class="wel__lead2">{{ t('camp.app.welcome.lead2') }}</p>
         <div class="wel__rule" aria-hidden="true" />
 
-        <label for="wel-name" class="wel__ask">{{ t('camp.app.welcome.ask') }}</label>
+        <label v-if="!signin" for="wel-name" class="wel__ask">{{ t('camp.app.welcome.ask') }}</label>
+        <p v-else class="wel__ask">{{ t('camp.app.welcome.signAsk') }}</p>
         <div class="wel__field">
           <span class="wel__k">{{ t('camp.app.welcome.nickname') }}</span>
           <input id="wel-name" v-model="name" type="text" autocomplete="nickname" maxlength="40" enterkeyhint="done">
         </div>
 
-        <fieldset class="wel__field wel__groups">
+        <div v-if="signin" class="wel__field">
+          <label for="wel-phone" class="wel__k">{{ t('camp.app.welcome.phone') }}</label>
+          <input id="wel-phone" v-model="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" enterkeyhint="go">
+        </div>
+        <p v-if="signin && signError" class="wel__err" role="alert">{{ t(`camp.app.welcome.${signError}`) }}</p>
+
+        <fieldset v-if="!signin" class="wel__field wel__groups">
           <legend class="wel__k">{{ t('camp.app.welcome.group') }}</legend>
           <div class="wel__chips">
             <button
@@ -99,10 +133,19 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
           </button>
         </div>
 
-        <button type="submit" class="wel__go" :disabled="!trimmed">
-          {{ trimmed ? t('camp.app.welcome.enter', { name: trimmed }) : t('camp.app.welcome.enterEmpty') }}
-        </button>
-        <p class="wel__note">{{ t('camp.app.welcome.note') }}</p>
+        <template v-if="signin">
+          <button type="submit" class="wel__go" :disabled="!trimmed || !phoneOk || checking">
+            {{ checking ? t('camp.app.welcome.signingIn') : t('camp.app.welcome.signIn') }}
+          </button>
+          <button type="button" class="wel__guest" @click="guest">{{ t('camp.app.welcome.guest') }}</button>
+          <p class="wel__note">{{ t('camp.app.welcome.signNote') }}</p>
+        </template>
+        <template v-else>
+          <button type="submit" class="wel__go" :disabled="!trimmed">
+            {{ trimmed ? t('camp.app.welcome.enter', { name: trimmed }) : t('camp.app.welcome.enterEmpty') }}
+          </button>
+          <p class="wel__note">{{ t('camp.app.welcome.note') }}</p>
+        </template>
       </form>
     </div>
   </div>
@@ -242,6 +285,17 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
 }
 .wel__go:disabled { background: transparent; border-color: rgba(245, 244, 240, 0.35); color: rgba(245, 244, 240, 0.6); font-weight: 300; cursor: default; }
 .wel__note { font-size: 12px; color: rgba(245, 244, 240, 0.5); }
+.wel__guest {
+  min-height: 48px;
+  border: 1px solid rgba(245, 244, 240, 0.35);
+  border-radius: 0;
+  background: transparent;
+  color: #F5F4F0;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.wel__err { font-size: 14px; line-height: 1.55; color: #FF8FB8; }
 .wel :focus-visible { outline: 2px solid #E8186E; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .wel__toggle, .wel__toggle span { transition: none; }

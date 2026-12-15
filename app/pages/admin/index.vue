@@ -100,6 +100,13 @@ const secondarySections = computed<SecondarySection[]>(() => [
     to: localePath('/admin/small-copies')
   },
   {
+    key: 'camp',
+    title: t('admin.campTitle'),
+    count: null as number | null,
+    meta: t('admin.campMeta'),
+    to: localePath('/admin/camp')
+  },
+  {
     key: 'account',
     title: t('admin.account'),
     count: null as number | null,

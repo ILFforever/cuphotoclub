@@ -197,9 +197,12 @@ export const CAMP_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query='
   + encodeURIComponent('อุทยานแห่งชาติภูกระดึง')
 
 // Who this phone belongs to: a nickname and a group, picked on the welcome
-// screen and kept on this phone only. Nothing is sent anywhere.
+// screen and kept on this phone. With sign-in on, the nickname and phone are
+// checked once against the camp list and the server keeps a cookie; the phone
+// number itself is never stored here.
 const ME_KEY = 'camp2026-me'
-export interface CampMe { name: string, group: number | null }
+// signed: the camp list knows this phone (see server/utils/campPeople.ts).
+export interface CampMe { name: string, group: number | null, signed?: boolean }
 
 export function useCampMe() {
   const me = useState<CampMe | null>('camp-me', () => null)
@@ -209,7 +212,7 @@ export function useCampMe() {
       if (ready.value) return
       try {
         const raw = JSON.parse(localStorage.getItem(ME_KEY) || 'null')
-        if (raw && typeof raw.name === 'string') me.value = { name: raw.name.slice(0, 40), group: typeof raw.group === 'number' ? raw.group : null }
+        if (raw && typeof raw.name === 'string') me.value = { name: raw.name.slice(0, 40), group: typeof raw.group === 'number' ? raw.group : null, signed: raw.signed === true }
       } catch { /* none yet */ }
       ready.value = true
     })
@@ -261,4 +264,51 @@ export function useCampStickers() {
     try { localStorage.setItem(STICKERS_KEY, next ? '1' : '0') } catch { /* this visit only */ }
   }
   return { on, set }
+}
+
+// The camp's emergency contacts, for a signed-in phone only. The last copy is
+// kept on this phone so it opens without signal on the plateau, and dropped
+// on sign-out or when the server says the phone isn't signed in any more.
+const CONTACTS_KEY = 'camp2026-contacts'
+export interface CampContact { name: string, role: string | null, phone: string, group: number | null }
+
+export function useCampContacts(me: Ref<CampMe | null>, onSignedOut: () => void) {
+  const contacts = ref<CampContact[] | null>(null)
+  const loading = ref(false)
+  async function load() {
+    if (!me.value?.signed) {
+      contacts.value = null
+      return
+    }
+    try {
+      const raw = JSON.parse(localStorage.getItem(CONTACTS_KEY) || 'null')
+      if (Array.isArray(raw)) contacts.value = raw
+    } catch { /* none yet */ }
+    loading.value = true
+    try {
+      const res = await $fetch<{ contacts: CampContact[] }>('/api/events/phukradueng-2026/me')
+      contacts.value = res.contacts
+      try { localStorage.setItem(CONTACTS_KEY, JSON.stringify(res.contacts)) } catch { /* this visit only */ }
+    } catch (err) {
+      if ((err as { statusCode?: number })?.statusCode === 401) {
+        forgetCampContacts()
+        contacts.value = null
+        onSignedOut()
+      }
+      // Offline: keep the copy on this phone.
+    } finally {
+      loading.value = false
+    }
+  }
+  if (import.meta.client) onMounted(load)
+  watch(() => me.value?.signed, load)
+  return { contacts, loading }
+}
+
+export function forgetCampContacts() {
+  try { localStorage.removeItem(CONTACTS_KEY) } catch { /* nothing kept */ }
+}
+
+export function campPhoneText(p: string) {
+  return p.length === 10 ? `${p.slice(0, 3)}-${p.slice(3, 6)}-${p.slice(6)}` : p
 }

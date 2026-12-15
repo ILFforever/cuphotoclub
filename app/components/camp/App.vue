@@ -112,6 +112,20 @@ const wide = computed(() => WIDE_LAYOUT || route.query.wide === '1')
 // ?sep=1 until Dean says yes, then set SECTION_BREAKS to true.
 const SECTION_BREAKS = false
 const sep = computed(() => SECTION_BREAKS || route.query.sep === '1')
+
+// Camper sign-in (nickname + phone against the camp list) and the staff
+// numbers behind it. Rides on the same preview until Dean says yes, then set
+// CAMP_SIGNIN to true.
+const CAMP_SIGNIN = false
+const signin = computed(() => !props.staff && (CAMP_SIGNIN || sep.value))
+const { contacts, loading: contactsLoading } = useCampContacts(me, () => {
+  if (me.value) save({ ...me.value, signed: false })
+})
+async function signOut() {
+  try { await $fetch('/api/events/phukradueng-2026/me/signout', { method: 'POST' }) } catch { /* cookie expires anyway */ }
+  forgetCampContacts()
+  if (me.value) save({ ...me.value, signed: false })
+}
 const pageTitle = computed(() => (tab.value ? t(`camp.app.tabs.${tab.value}`) : ''))
 
 // Background of the page behind the app, and the phone's status bar colour.
@@ -254,9 +268,13 @@ const TAB_ICON: Record<Tab, string> = {
           :me="me"
           :lang="lang"
           :stickers="stickers.on.value"
+          :signin="signin"
+          :contacts="contacts"
+          :contacts-loading="contactsLoading"
           @toggle-red="toggleRed"
           @toggle-stickers="stickers.set(!stickers.on.value)"
           @change-name="editing = true"
+          @sign-out="signOut"
         />
       </template>
     </main>
@@ -281,7 +299,7 @@ const TAB_ICON: Record<Tab, string> = {
     </nav>
 
     <CampAnnouncement v-if="announcement" :text="announcement" :level="announcementLevel" />
-    <CampWelcome v-if="showWelcome" :lang="lang" :initial="me" :stickers="stickers.on.value" @done="onWelcome" />
+    <CampWelcome v-if="showWelcome" :lang="lang" :initial="me" :stickers="stickers.on.value" :signin="signin" @done="onWelcome" />
   </div>
 </template>
 

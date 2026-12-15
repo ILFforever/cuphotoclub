@@ -562,3 +562,31 @@ export const competitionVotes = sqliteTable('competition_votes', {
   index('competition_votes_competition_idx').on(table.competitionId),
   index('competition_votes_entry_idx').on(table.entryId)
 ])
+
+// ── Phu Kradueng camp 2026 (temporary) ──────────────────────────────────────
+// Who may sign in to the camp app, and the emergency contacts a signed-in
+// person sees on its Help tab. Both are pasted by an admin; neither list is
+// ever committed or shown to guests. Phones are digits only (normalizePhone).
+export const campPeople = sqliteTable('camp_people', {
+  id: text('id').primaryKey(), // uuid
+  event: text('event').notNull(),
+  name: text('name').notNull(),
+  phone: text('phone').notNull(),
+  groupName: text('group_name'),
+  createdAt
+}, table => [
+  unique('camp_people_phone_unq').on(table.event, table.phone)
+])
+
+export const campContacts = sqliteTable('camp_contacts', {
+  id: text('id').primaryKey(), // uuid
+  event: text('event').notNull(),
+  name: text('name').notNull(),
+  role: text('role'),
+  phone: text('phone').notNull(),
+  groupName: text('group_name'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt
+}, table => [
+  index('camp_contacts_event_idx').on(table.event, table.sortOrder)
+])

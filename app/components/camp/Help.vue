@@ -1,11 +1,32 @@
 <script setup lang="ts">
-// Who to turn to and how to stay safe. No staff phone numbers here: campers
-// get their group leader's number in the group's LINE chat.
+// Who to turn to and how to stay safe. No staff phone numbers in the code:
+// guests get their group leader's number in the group's LINE chat. With
+// `signin` on, a phone signed in on the camp list gets the staff numbers from
+// the server (useCampContacts); everyone else sees only public numbers.
 import { CAMP_ON_TOP, CAMP_PARK_HOURS } from '~~/shared/camp2026'
-import type { CampLang, CampMe } from '~/composables/useCamp'
+import type { CampContact, CampLang, CampMe } from '~/composables/useCamp'
 
-const props = defineProps<{ red: boolean, staff?: boolean, me: CampMe | null, lang: CampLang, stickers: boolean }>()
-const emit = defineEmits<{ 'toggle-red': [], 'toggle-stickers': [], 'change-name': [] }>()
+const props = defineProps<{
+  red: boolean
+  staff?: boolean
+  me: CampMe | null
+  lang: CampLang
+  stickers: boolean
+  signin?: boolean
+  contacts?: CampContact[] | null
+  contactsLoading?: boolean
+}>()
+const emit = defineEmits<{ 'toggle-red': [], 'toggle-stickers': [], 'change-name': [], 'sign-out': [] }>()
+const signed = computed(() => !!props.signin && !!props.me?.signed)
+// Your own group's people first, the rest in the order staff entered them.
+const shownContacts = computed(() => {
+  const list = props.contacts ?? []
+  const g = group.value
+  return g ? [...list.filter(c => c.group === g), ...list.filter(c => c.group !== g)] : list
+})
+function contactLine(c: CampContact) {
+  return [c.role, c.group ? t('camp.app.welcome.groupN', { n: c.group }) : '', campPhoneText(c.phone)].filter(Boolean).join(' · ')
+}
 const { t, tm, rt } = useI18n()
 const localePath = useLocalePath()
 
@@ -14,7 +35,8 @@ const group = computed(() => (typeof props.me?.group === 'number' ? props.me.gro
 const meText = computed(() => {
   const me = props.me
   if (!me?.name) return t('camp.app.youNone')
-  return me.group ? t('camp.app.meLine', { name: me.name, group: me.group }) : me.name
+  const line = me.group ? t('camp.app.meLine', { name: me.name, group: me.group }) : me.name
+  return signed.value ? `${line} · ${t('camp.app.signedIn')}` : line
 })
 const chev = 'm6 9 6 6 6-6'
 </script>
@@ -33,10 +55,29 @@ const chev = 'm6 9 6 6 6-6'
     <section class="sec hs" aria-labelledby="help-team">
       <h2 id="help-team" class="r-lbl">{{ t('camp.app.teamTitle') }}</h2>
       <ul class="rows">
-        <li class="team">
-          <span>{{ group ? t('camp.app.leaderYours') : t('camp.app.leaderTitle') }}</span>
-          <span class="r-sec">{{ group ? t('camp.app.leaderGroup', { group }) : t('camp.app.leaderNoGroup') }}</span>
-        </li>
+        <template v-if="signed">
+          <li v-if="!contacts?.length" class="team">
+            <span>{{ t('camp.app.staffNums') }}</span>
+            <span class="r-sec">{{ contactsLoading ? t('camp.app.contactsLoading') : t('camp.app.contactsEmpty') }}</span>
+          </li>
+          <li v-for="(c, i) in shownContacts" :key="i" class="team">
+            <span class="team__top">
+              <a class="team__tel" :href="`tel:${c.phone}`">{{ c.name }}</a>
+              <span v-if="group && c.group === group" class="team__tag">{{ t('camp.app.yourGroup') }}</span>
+            </span>
+            <span class="r-sec">{{ contactLine(c) }}</span>
+          </li>
+        </template>
+        <template v-else>
+          <li class="team">
+            <span>{{ group ? t('camp.app.leaderYours') : t('camp.app.leaderTitle') }}</span>
+            <span class="r-sec">{{ group ? t('camp.app.leaderGroup', { group }) : t('camp.app.leaderNoGroup') }}</span>
+          </li>
+          <li v-if="signin" class="team team--sign">
+            <span>{{ t('camp.app.signInFor') }}<span class="r-sub">{{ t('camp.app.signInForSub') }}</span></span>
+            <button type="button" class="pill" @click="emit('change-name')">{{ t('camp.app.signInBtn') }}</button>
+          </li>
+        </template>
         <li class="team">
           <span>{{ t('camp.app.rangersTitle') }}</span>
           <span class="r-sec">{{ t('camp.app.rangersSub') }}</span>
@@ -95,7 +136,8 @@ const chev = 'm6 9 6 6 6-6'
       </div>
       <div v-if="!staff" class="setting">
         <span>{{ t('camp.app.youTitle') }}<span class="r-sub">{{ meText }}</span></span>
-        <button type="button" class="pill" @click="emit('change-name')">{{ t('camp.app.changeName') }}</button>
+        <button v-if="signed" type="button" class="pill" @click="emit('sign-out')">{{ t('camp.app.signOut') }}</button>
+        <button v-else type="button" class="pill" @click="emit('change-name')">{{ t('camp.app.changeName') }}</button>
       </div>
       <div class="setting">
         <span><span id="help-stk">{{ t('camp.app.stickers') }}</span><span class="r-sub">{{ t('camp.app.stickersHint') }}</span></span>
@@ -137,6 +179,11 @@ const chev = 'm6 9 6 6 6-6'
 .sos__note { margin-top: 8px; }
 .team { display: flex; flex-direction: column; padding: 12px 0; }
 .team--new { display: none; }
+.team__top { display: flex; align-items: baseline; gap: 8px; }
+.team__tag { font-size: 12px; color: var(--accent); }
+.team--sign { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.team--sign > span .r-sub { display: block; }
+.team--sign .pill { flex: none; }
 .team__tel, .team__num { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .fold__sum { display: block; }
 .bullets { margin: 0; padding: 0 0 12px 18px; }
