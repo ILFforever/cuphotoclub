@@ -424,7 +424,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .tmap { padding: 0 0 4px; }
 .tmap--failed { display: none; }
-.tmap__frame { position: relative; height: min(56vh, 460px); min-height: 320px; background: var(--band); overflow: hidden; }
+/* Shorter on phones so the route below peeks above the tab bar and reads as scrollable. */
+.tmap__frame { position: relative; height: min(40vh, 400px); min-height: 280px; background: var(--band); overflow: hidden; }
+@media (min-width: 720px) { .tmap__frame { height: min(56vh, 460px); min-height: 320px; } }
 .tmap__map { position: absolute; inset: 0; }
 .tmap__wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
 .tmap__foot { margin: 0; padding: 8px 16px 0; font-size: 13px; }
