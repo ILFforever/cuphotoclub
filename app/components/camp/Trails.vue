@@ -2,13 +2,15 @@
 // During camp: each hiking day's route on a map that works offline (TrailMap.vue, OpenStreetMap data of the park),
 // then as a list of stops, plus what's near the lodging.
 import type { CampDay } from '~~/shared/camp2026'
-import { CAMP_DAYS, CAMP_NEARBY, CAMP_PARK_HOURS, CAMP_ROUTES } from '~~/shared/camp2026'
+import { CAMP_DAY_KEYS, CAMP_DAYS, CAMP_NEARBY, CAMP_PARK_HOURS, CAMP_ROUTES } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
 
 const props = defineProps<{ now: number, lang: CampLang }>()
 const { t } = useI18n()
 
-const DAYS = (Object.keys(CAMP_ROUTES) as CampDay[])
+// Every day from the first hike to the last, so a day with no hike (Day 4) shows as one, not as a gap.
+const HIKES = CAMP_DAY_KEYS.filter(d => CAMP_ROUTES[d]?.length)
+const DAYS = CAMP_DAY_KEYS.slice(CAMP_DAY_KEYS.indexOf(HIKES[0]!), CAMP_DAY_KEYS.indexOf(HIKES[HIKES.length - 1]!) + 1)
 const today = defaultCampDay(props.now)
 const day = ref<CampDay>(DAYS.includes(today) ? today : (DAYS.find(d => CAMP_DAYS[d].date > CAMP_DAYS[today].date) ?? DAYS[0]!))
 const mapsUrl = CAMP_MAPS_URL
@@ -27,11 +29,12 @@ const nearby = computed(() => {
     <CampDayChips v-model="day" :days="DAYS" :lang="lang" :label="t('camp.app.tabs.trails')" />
     <CampSunLine :day="day" />
 
-    <ClientOnly>
+    <p v-if="!routes.length" class="none">{{ t('camp.app.noRoute', { n }) }}</p>
+    <ClientOnly v-else>
       <CampTrailMap :routes="routes" :lang="lang" />
     </ClientOnly>
 
-    <section class="side">
+    <section v-if="routes.length" class="side">
       <a class="maps" :href="mapsUrl" target="_blank" rel="noopener">
         <span>{{ t('camp.app.mapOpen') }}<span class="r-sub">{{ t('camp.app.mapsOnline') }}</span></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
@@ -89,6 +92,7 @@ const nearby = computed(() => {
 
 <style scoped>
 .side { padding: 4px 16px; }
+.none { margin: 0; padding: 40px 16px 44px; color: var(--sub); text-align: center; border-top: 1px solid var(--line); }
 .maps {
   display: flex;
   align-items: center;

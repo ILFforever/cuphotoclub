@@ -1837,6 +1837,7 @@
       "mapTitle": "Map of the plateau",
       "mapLead": "An offline map is on its way. Until then, open the park in Google Maps while you have signal.",
       "mapOpen": "Open in Google Maps",
+      "noRoute": "No trail on Day {n}",
       "mapTitle": "Trail map",
       "mapLoading": "Loading the map…",
       "mapExpand": "Full screen map",
