@@ -579,6 +579,8 @@ const TAB_ICON: Record<Tab, string> = {
 .camp.camp--sep .pack__note { padding-bottom: 20px; }
 .camp.camp--sep .prep-know { border-top: var(--band-w) solid var(--band); padding: 20px 16px 0; margin: 0; }
 .camp.camp--sep .prep-know + .prep-fold { border-top: 0; }
+.camp.camp--sep .prep-fold--next { border-top-width: 1px; }
+.camp.camp--sep .routecard { border-bottom-width: var(--band-w); }
 .camp.camp--sep .more__h { padding-top: 20px; margin-bottom: 4px; }
 .camp.camp--sep .today-next { border-top: var(--band-w) solid var(--band); margin-top: 16px; padding-top: 20px; }
 .camp.camp--sep .hs { padding-top: 20px; padding-bottom: 20px; }
