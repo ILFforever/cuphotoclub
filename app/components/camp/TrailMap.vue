@@ -8,11 +8,15 @@ import type { Map as MlMap, Marker, GeolocateControl, GeoJSONSource, LngLatBound
 import type { CampRoute } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
 
+// GeoJSON types as maplibre declares them, so the build needs no separate types package.
+type FeatureCollection = Extract<Parameters<GeoJSONSource['setData']>[0], { type: 'FeatureCollection' }>
+type Feature = FeatureCollection['features'][number]
+
 type Pt = [number, number]
 interface ParkMap {
   attribution: string
   bounds: [number, number, number, number]
-  base: GeoJSON.FeatureCollection
+  base: FeatureCollection
   pois: { k: string, th: string, en: string, at: Pt }[]
   routes: Record<string, { legs: Pt[][], approx: number[], stops: (Pt | null)[], placed: number[], km: number }>
 }
@@ -97,9 +101,9 @@ function restyle() {
 const name = (p: { th: string, en: string }) => (props.lang === 'en' && p.en) ? p.en : p.th
 
 
-function routeData(chosen: boolean): GeoJSON.FeatureCollection {
+function routeData(chosen: boolean): FeatureCollection {
   const ids = new Set(props.routes.map(r => r.id))
-  const features: GeoJSON.Feature[] = []
+  const features: Feature[] = []
   for (const [id, r] of Object.entries(data!.routes)) {
     if (ids.has(id) !== chosen) continue
     r.legs.forEach((leg, i) => features.push({ type: 'Feature', properties: { approx: r.approx.includes(i) }, geometry: { type: 'LineString', coordinates: leg } }))
