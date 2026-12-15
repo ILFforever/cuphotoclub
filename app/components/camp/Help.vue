@@ -46,6 +46,7 @@ const isNurse = (c: CampContact) => /พยาบาล|nurse|first aid/i.test(c
 const { t, tm, rt } = useI18n()
 const localePath = useLocalePath()
 
+const rules = computed(() => (tm('camp.app.rules') as unknown[]).map(m => rt(m as Parameters<typeof rt>[0])))
 const safety = computed(() => (tm('camp.app.safety') as unknown[]).map(m => rt(m as Parameters<typeof rt>[0])))
 const group = computed(() => (typeof props.me?.group === 'number' ? props.me.group : null))
 const meText = computed(() => {
@@ -143,6 +144,16 @@ const chev = 'm6 9 6 6 6-6'
       </ul>
     </section>
 
+    <section class="sec hs" aria-labelledby="help-rules">
+      <h2 id="help-rules" class="r-lbl">{{ t('camp.app.rulesTitle') }}</h2>
+      <ol class="rules">
+        <li v-for="(r, i) in rules" :key="i" class="rule">
+          <span class="rule__n num" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
+          <span class="rule__t">{{ r }}</span>
+        </li>
+      </ol>
+    </section>
+
     <section class="sec hs">
       <h2 class="r-lbl sec-new">{{ t('camp.app.secKnow') }}</h2>
       <details class="fold">
@@ -212,6 +223,11 @@ const chev = 'm6 9 6 6 6-6'
 
 <style scoped>
 .sec .r-lbl { margin-bottom: 8px; }
+.rules { list-style: none; margin: 0; padding: 0; }
+.rule { display: flex; align-items: baseline; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); }
+.rule:first-child { border-top: 0; padding-top: 4px; }
+.rule__n { flex: none; width: 24px; font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: 0.02em; }
+.rule__t { color: var(--ink); line-height: 1.5; }
 .sos {
   display: flex;
   align-items: center;

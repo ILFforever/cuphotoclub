@@ -1865,6 +1865,15 @@
       "rangersTitle": "Park rangers",
       "rangersLead": "The park office is at Wang Kwang, next to the lodging.",
       "safetyTitle": "Stay safe",
+      "rulesTitle": "Camp rules",
+      "rules": [
+        "Never go anywhere alone. Stay with staff or friends at all times.",
+        "Tell staff before you go anywhere.",
+        "Don't enter lodges of the opposite sex.",
+        "Contact staff any time if something's wrong.",
+        "Star shooting outside the schedule only with staff.",
+        "Climb up 06:00–12:00, come down 07:00–13:00."
+      ],
       "safety": [
         "Walk with your group. Never walk a trail alone.",
         "The trails have no lights. Keep your headlamp with you from the afternoon on.",
