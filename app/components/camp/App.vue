@@ -146,6 +146,8 @@ onMounted(() => {
   for (const scope of ['/events/phukradueng-2026', '/th/events/phukradueng-2026']) {
     navigator.serviceWorker.register('/camp2026-sw.js', { scope }).catch(() => {})
   }
+  // The trail map's library, loaded while there is signal so the worker keeps it for the plateau.
+  if (navigator.onLine) setTimeout(() => { import('maplibre-gl').catch(() => {}); import('maplibre-gl/dist/maplibre-gl.css').catch(() => {}) }, 6000)
 })
 
 const TAB_ICON: Record<Tab, string> = {

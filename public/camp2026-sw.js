@@ -9,7 +9,7 @@
 //   • scripts, styles and fonts: cache first, refreshed in the background
 // To take it down, delete this file; browsers drop a worker whose script 404s.
 
-const CACHE = 'camp2026-v3'
+const CACHE = 'camp2026-v4'
 const AP = '/api/events/phukradueng-2026/ap'
 const NETWORK_TIMEOUT_MS = 4000
 // Cover photos change with the time of day, so keep all of them for the plateau.
@@ -17,12 +17,14 @@ const COVERS = [1, 2, 3, 4].map(n => `/events/phukradueng-2026/camp-cover-${n}.j
 // The mascot stickers too, so the pages look the same without signal.
 const STICKERS = ['camera', 'climb', 'determined', 'flex', 'ok', 'peek', 'seeya', 'sleep', 'stars', 'susu', 'thanks', 'thumbs']
   .map(n => `/events/phukradueng-2026/mascot-${n}.webp`)
+// The trail map's data (scripts/camp-map-data.mjs). Its library is fetched by App.vue and kept like any script.
+const PARK_MAP = '/events/phukradueng-2026/park-map.json'
 
 self.addEventListener('install', (event) => {
   const page = new URL(self.registration.scope).pathname
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll([page, AP]).then(() => cache.addAll([...COVERS, ...STICKERS]).catch(() => {})))
+      .then(cache => cache.addAll([page, AP]).then(() => cache.addAll([PARK_MAP, ...COVERS, ...STICKERS]).catch(() => {})))
       .catch(() => {})
       .then(() => self.skipWaiting())
   )
