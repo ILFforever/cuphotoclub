@@ -4,6 +4,9 @@
 // and footer are left out. Only the locale head tags are kept.
 const localeHead = useLocaleHead()
 useHead(localeHead)
+// The site hides the page scrollbar for its own scroll readout, which the camp
+// pages leave out; bring the browser's scrollbar back here.
+useHead({ htmlAttrs: { class: 'camp-scroll' } })
 </script>
 
 <template>

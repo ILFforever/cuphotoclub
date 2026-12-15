@@ -16,13 +16,21 @@ const { mode, setMode, time } = useCampTheme(now)
 const open = ref(false)
 const moon = ref<HTMLElement | null>(null)
 const btn = ref<HTMLButtonElement | null>(null)
-// Fixed to the screen so the cover photo's edge never clips it.
-const pos = ref({ top: 0, right: 0 })
+// Fixed to the screen so the cover photo's edge never clips it. It opens
+// below the button, or above it when the button sits low (the side rail).
+const pos = ref<Record<string, string>>({})
+const MENU_W = 264
+const MENU_H = 340
 
 function toggle() {
   if (!open.value && btn.value) {
     const r = btn.value.getBoundingClientRect()
-    pos.value = { top: Math.round(r.bottom + 8), right: Math.round(window.innerWidth - r.right) }
+    const p: Record<string, string> = {}
+    if (r.bottom + 8 + MENU_H > window.innerHeight && r.top - 8 - MENU_H > 0) p.bottom = `${Math.round(window.innerHeight - r.top + 8)}px`
+    else p.top = `${Math.round(r.bottom + 8)}px`
+    if (r.right - MENU_W < 8) p.left = `${Math.round(r.left)}px`
+    else p.right = `${Math.round(window.innerWidth - r.right)}px`
+    pos.value = p
   }
   open.value = !open.value
 }
@@ -79,7 +87,7 @@ onBeforeUnmount(() => { open.value = false })
         <span v-if="props.red">{{ t('camp.app.redOnLabel') }}</span>
       </button>
       <Transition name="menu">
-        <div v-if="open" class="menu" role="menu" :style="{ top: `${pos.top}px`, right: `${pos.right}px` }" :aria-label="t('camp.app.themeMenu')">
+        <div v-if="open" class="menu" role="menu" :style="pos" :aria-label="t('camp.app.themeMenu')">
           <p class="menu__h">{{ t('camp.app.themeMenu') }}</p>
           <button
             v-for="m in CAMP_MODES"

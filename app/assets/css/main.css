@@ -44,6 +44,8 @@ html { scroll-behavior: smooth; overflow-x: hidden; }
    only the *root* scrollbar so nested scroll areas keep their own. */
 html { scrollbar-width: none; }
 html::-webkit-scrollbar { display: none; }
+html.camp-scroll { scrollbar-width: auto; }
+html.camp-scroll::-webkit-scrollbar { display: block; }
 
 /* Nested scroll areas (admin tables, modals): slim, sharp (no radius per the
    shape language), muted ink that warms to accent on hover. */

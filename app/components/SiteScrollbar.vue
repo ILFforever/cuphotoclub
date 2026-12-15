@@ -11,6 +11,9 @@
 // it never intercepts scrolling or captures pointer events.
 
 const route = useRoute()
+// The camp app has its own fixed tab bar, and this readout sat on top of its
+// content, so camp pages use the browser's own scrollbar instead.
+const offHere = computed(() => route.path.includes('/events/phukradueng-2026'))
 
 const enabled = ref(false) // page is scrollable
 const active = ref(false) // recently scrolled (opacity boost)
@@ -89,7 +92,7 @@ onUnmounted(() => {
 
 <template>
   <ClientOnly>
-    <div v-show="enabled" class="scrollmark" :class="{ 'scrollmark--active': active && !atHero, 'scrollmark--hidden': atHero }" aria-hidden="true">
+    <div v-if="!offHere" v-show="enabled" class="scrollmark" :class="{ 'scrollmark--active': active && !atHero, 'scrollmark--hidden': atHero }" aria-hidden="true">
       <Transition name="scrollmark-name" mode="out-in">
         <span v-if="chapter" :key="chapter" class="scrollmark__name">{{ chapter }}</span>
       </Transition>

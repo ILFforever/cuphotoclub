@@ -104,6 +104,10 @@ const sunsetLine = computed(() => {
   if (left <= 0) return null
   return `${t('camp.app.sunset', { time: fromMinutes(sun.sunset) })} · ${campIn(t, left)}`
 })
+// Tablet and desktop layout. Preview with ?wide=1 until it is switched on for
+// everyone (WIDE_LAYOUT).
+const WIDE_LAYOUT = false
+const wide = computed(() => WIDE_LAYOUT || route.query.wide === '1')
 const pageTitle = computed(() => (tab.value ? t(`camp.app.tabs.${tab.value}`) : ''))
 
 // Background of the page behind the app, and the phone's status bar colour.
@@ -136,7 +140,34 @@ const TAB_ICON: Record<Tab, string> = {
 </script>
 
 <template>
-  <div class="camp" :class="[`camp--${theme}`, { 'camp--nostick': !stickers.on.value }]">
+  <div class="camp" :class="[`camp--${theme}`, { 'camp--nostick': !stickers.on.value, 'camp--rail': tabs.length > 0, 'camp--wide': wide }]">
+    <!-- Wide screens: the camp's name, the tabs and the tools in a side rail,
+         in place of the bottom tab bar and the tools on the cover. -->
+    <aside v-if="tabs.length" class="rail" :aria-label="t('camp.app.nav')">
+      <div class="rail__brand">
+        <p class="r-meta">{{ t('camp.app.club') }}</p>
+        <p class="rail__name">{{ t('camp.app.placeName') }}</p>
+        <p class="r-sub">{{ red ? dayLine : t('camp.app.campLine') }}</p>
+      </div>
+      <nav class="rail__nav">
+        <button
+          v-for="k in tabs"
+          :key="k"
+          type="button"
+          class="rail__tab"
+          :class="{ 'is-on': tab === k }"
+          :aria-current="tab === k ? 'page' : undefined"
+          @click="go(k)"
+        >
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" v-html="TAB_ICON[k]" />
+          <span>{{ t(`camp.app.tabs.${k}`) }}</span>
+        </button>
+      </nav>
+      <CampTools class="rail__tools" :red="red" />
+    </aside>
+
+    <div class="body">
     <!-- Header: compact in red mode; a cover photo on Prepare, Today and the
          recap; a plain serif title elsewhere. -->
     <header v-if="red" class="night">
@@ -225,6 +256,7 @@ const TAB_ICON: Record<Tab, string> = {
         />
       </template>
     </main>
+    </div>
 
     <nav v-if="tabs.length" class="nav" :aria-label="t('camp.app.nav')">
       <div class="nav__inner" :style="{ '--n': tabs.length }">
@@ -441,6 +473,74 @@ const TAB_ICON: Record<Tab, string> = {
 }
 .nav__tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .nav__tab.is-on { color: var(--accent); }
+
+/* ── Side rail (wide screens only) ── */
+.rail { display: none; }
+
+/* Tablets: the cover photo and page title line up with the content column. */
+@media (min-width: 720px) {
+  .camp--wide :deep(.hero-wrap) { max-width: calc(40rem - 32px); margin: 16px auto 0; }
+  .camp--wide :deep(.hero) { border-radius: 16px; }
+  .camp--wide :deep(.head) { max-width: 40rem; margin: 0 auto; padding-top: calc(28px + env(safe-area-inset-top, 0px)); }
+  .camp--wide .nav__inner { max-width: 28rem; }
+}
+
+/* Laptops and up: a side rail with the tabs; the content column sits beside
+   it, and the pair is centred on the screen. */
+@media (min-width: 1024px) {
+  .camp--wide.camp--rail {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 720px);
+    column-gap: 56px;
+    justify-content: center;
+    align-items: start;
+    padding: 0 32px 64px;
+  }
+  .camp--wide.camp--rail .nav { display: none; }
+  .camp--wide.camp--rail .rail {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 40px 0 28px;
+  }
+  .rail__brand { display: flex; flex-direction: column; gap: 2px; }
+  .rail__name { font-family: var(--serif); font-size: 30px; font-weight: 300; line-height: 1.25; }
+  .rail__nav { display: flex; flex-direction: column; gap: 2px; }
+  .rail__tab {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--sec);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .rail__tab svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .rail__tab:hover { background: var(--band); color: var(--ink); }
+  .rail__tab.is-on { background: var(--now-bg); color: var(--accent); }
+  .rail__tools { margin-top: auto; }
+  .camp--wide.camp--rail .body { min-width: 0; }
+  .camp--wide.camp--rail .main { max-width: none; }
+  .camp--wide.camp--rail .staffbar { max-width: none; }
+  /* The rail carries the club line and the tools, so the cover and the page
+     head drop theirs. */
+  .camp--wide.camp--rail :deep(.hero__top), .camp--wide.camp--rail .night :deep(.tools), .camp--wide.camp--rail :deep(.head .tools) { display: none; }
+  .camp--wide.camp--rail :deep(.hero-wrap) { max-width: none; margin: 40px 0 0; }
+  .camp--wide.camp--rail :deep(.hero) { min-height: 280px; }
+  .camp--wide.camp--rail :deep(.head) { max-width: none; padding: 48px 16px 8px; }
+  .camp--wide.camp--rail :deep(.head__title) { font-size: 40px; }
+  .camp--wide.camp--rail .night { padding-top: 40px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .camp, .nav { transition: none; }
