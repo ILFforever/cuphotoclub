@@ -18,15 +18,24 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'toggle-red': [], 'toggle-stickers': [], 'change-name': [], 'sign-out': [] }>()
 const signed = computed(() => !!props.signin && !!props.me?.signed)
-// Your own group's people first, the rest in the order staff entered them.
-const shownContacts = computed(() => {
+// Staff by group, in group order, then anyone with no group (like the camp
+// book's own emergency contact). Your own group opens by itself.
+const GROUP_COLORS: Record<number, string> = { 1: '#E5484D', 2: '#E93D82', 3: '#2F6FEB', 4: '#2E9E5B', 5: '#F2B705' }
+const staffGroups = computed(() => {
   const list = props.contacts ?? []
-  const g = group.value
-  return g ? [...list.filter(c => c.group === g), ...list.filter(c => c.group !== g)] : list
+  const nums = [...new Set(list.map(c => c.group).filter((n): n is number => typeof n === 'number'))].sort((a, b) => a - b)
+  const out = nums.map(n => ({
+    key: `g${n}`,
+    label: t('camp.app.welcome.groupN', { n }),
+    color: GROUP_COLORS[n] ?? 'var(--sub)',
+    mine: group.value === n,
+    people: list.filter(c => c.group === n)
+  }))
+  const rest = list.filter(c => typeof c.group !== 'number')
+  if (rest.length) out.push({ key: 'other', label: t('camp.app.otherContacts'), color: 'var(--sub)', mine: false, people: rest })
+  return out
 })
-function contactLine(c: CampContact) {
-  return [c.role, c.group ? t('camp.app.welcome.groupN', { n: c.group }) : '', campPhoneText(c.phone)].filter(Boolean).join(' · ')
-}
+const isNurse = (c: CampContact) => /พยาบาล|nurse|first aid/i.test(c.role ?? '')
 const { t, tm, rt } = useI18n()
 const localePath = useLocalePath()
 
@@ -60,12 +69,24 @@ const chev = 'm6 9 6 6 6-6'
             <span>{{ t('camp.app.staffNums') }}</span>
             <span class="r-sec">{{ contactsLoading ? t('camp.app.contactsLoading') : t('camp.app.contactsEmpty') }}</span>
           </li>
-          <li v-for="(c, i) in shownContacts" :key="i" class="team">
-            <span class="team__top">
-              <a class="team__tel" :href="`tel:${c.phone}`">{{ c.name }}</a>
-              <span v-if="group && c.group === group" class="team__tag">{{ t('camp.app.yourGroup') }}</span>
-            </span>
-            <span class="r-sec">{{ contactLine(c) }}</span>
+          <li v-for="g in staffGroups" :key="g.key">
+            <details class="fold grp" :open="g.mine || undefined">
+              <summary>
+                <span class="grp__sw" :style="red ? undefined : { background: g.color }" aria-hidden="true" />
+                <span>{{ g.label }}<span class="r-sub fold__sum">{{ t('camp.app.staffCount', { n: g.people.length }) }}</span></span>
+                <span v-if="g.mine" class="team__tag">{{ t('camp.app.yourGroup') }}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="chev" /></svg>
+              </summary>
+              <ul class="grp__list">
+                <li v-for="(c, i) in g.people" :key="i" class="grp__row">
+                  <a class="team__tel" :href="`tel:${c.phone}`">{{ c.name }}</a>
+                  <span class="r-sec grp__line">
+                    <svg v-if="isNurse(c)" class="grp__nurse" viewBox="0 0 24 24" role="img" :aria-label="t('camp.app.nurseIcon')"><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 8v8M8 12h8" /></svg>
+                    {{ [c.role, campPhoneText(c.phone)].filter(Boolean).join(' · ') }}
+                  </span>
+                </li>
+              </ul>
+            </details>
           </li>
         </template>
         <template v-else>
@@ -192,6 +213,13 @@ const chev = 'm6 9 6 6 6-6'
 .team--sign { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .team--sign > span .r-sub { display: block; }
 .team--sign .pill { flex: none; }
+.grp.fold { border-bottom: 0; }
+.grp > summary { gap: 10px; }
+.grp__sw { width: 12px; height: 12px; flex: none; border-radius: 4px; background: var(--sub); }
+.grp__list { list-style: none; margin: 0; padding: 0 0 10px 22px; }
+.grp__row { display: flex; flex-direction: column; padding: 8px 0; }
+.grp__line { display: flex; align-items: center; gap: 6px; }
+.grp__nurse { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--emerg-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .team__tel, .team__num { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .fold__sum { display: block; }
 .bullets { margin: 0; padding: 0 0 12px 18px; }
