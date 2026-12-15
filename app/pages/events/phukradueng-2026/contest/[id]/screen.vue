@@ -3,7 +3,11 @@
 // room looks at the projector and votes on phones by number. Admin only (the
 // laptop on the projector is signed in to the club admin).
 //
-// Keys: ← → category · space pause · G all photos / one photo · F full screen
+// The staff and alumni contest (open access) reads photos out one by one with
+// the photographer's name, so there names show and autoplay starts off. The
+// campers' contest (roster) starts the other way round. Either can be flipped.
+//
+// Keys: ← → photo · ↑ ↓ category · space autoplay · N names · G all photos · F full screen
 import type { CampStickerPlacement } from '~~/shared/campStickers'
 
 definePageMeta({ layout: 'camp' })
@@ -13,10 +17,10 @@ const route = useRoute()
 const id = computed(() => String(route.params.id || ''))
 
 interface ScreenState {
-  competition: { id: string, title: string, status: string }
+  competition: { id: string, title: string, status: string, accessMode: 'roster' | 'open' }
   attendees: number
   questions: Array<{ id: string, title: string, voters: number }>
-  entries: Array<{ id: string, number: number, questionId: string | null, title: string | null, imageUrl: string }>
+  entries: Array<{ id: string, number: number, questionId: string | null, title: string | null, name: string | null, imageUrl: string }>
 }
 
 const { data, error, refresh } = await useFetch<ScreenState>(
@@ -30,9 +34,28 @@ const qIndex = ref(0)
 const question = computed(() => data.value?.questions[qIndex.value] ?? null)
 const photos = computed(() => (data.value?.entries ?? []).filter(e => e.questionId === question.value?.id))
 const slide = ref(0)
-const photo = computed(() => photos.value[slide.value % Math.max(1, photos.value.length)] ?? null)
+const photo = computed(() => {
+  const n = photos.value.length
+  return n ? photos.value[((slide.value % n) + n) % n] ?? null : null
+})
 const grid = ref(false)
-const paused = ref(false)
+const autoplay = ref(true)
+const names = ref(false)
+
+// Start each contest the way its room uses it (see the note at the top).
+let primed = false
+watch(data, (value) => {
+  if (!value || primed) return
+  primed = true
+  const open = value.competition.accessMode === 'open'
+  names.value = open
+  autoplay.value = !open
+}, { immediate: true })
+
+function step(by: number) {
+  slide.value += by
+  autoplay.value = false
+}
 
 function setQuestion(step: number) {
   const n = data.value?.questions.length ?? 0
@@ -51,9 +74,12 @@ const contestUrl = ref('')
 let slideTimer: ReturnType<typeof setInterval> | undefined
 let pollTimer: ReturnType<typeof setInterval> | undefined
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'ArrowRight') setQuestion(1)
-  else if (event.key === 'ArrowLeft') setQuestion(-1)
-  else if (event.key === ' ') { paused.value = !paused.value; event.preventDefault() }
+  if (event.key === 'ArrowRight') step(1)
+  else if (event.key === 'ArrowLeft') step(-1)
+  else if (event.key === 'ArrowDown') { setQuestion(1); event.preventDefault() }
+  else if (event.key === 'ArrowUp') { setQuestion(-1); event.preventDefault() }
+  else if (event.key === ' ') { autoplay.value = !autoplay.value; event.preventDefault() }
+  else if (event.key.toLowerCase() === 'n') names.value = !names.value
   else if (event.key.toLowerCase() === 'g') grid.value = !grid.value
   else if (event.key.toLowerCase() === 'f') {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -63,7 +89,7 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => {
   contestUrl.value = `${location.host}${location.pathname.replace(/\/screen\/?$/, '')}`
   window.addEventListener('keydown', onKey)
-  slideTimer = setInterval(() => { if (!paused.value && !grid.value) slide.value++ }, 7000)
+  slideTimer = setInterval(() => { if (autoplay.value && !grid.value) slide.value++ }, 7000)
   pollTimer = setInterval(() => { refresh() }, 8000)
 })
 onBeforeUnmount(() => {
@@ -87,12 +113,17 @@ onBeforeUnmount(() => {
             <li v-for="p in photos" :key="p.id" class="all__cell">
               <img :src="p.imageUrl" alt="">
               <span class="all__num">{{ pad(p.number) }}</span>
+              <span v-if="names && p.name" class="all__name">{{ p.name }}</span>
             </li>
           </ul>
 
           <figure v-else-if="photo" class="one">
             <img :key="photo.id" class="one__img" data-edge="photo" :src="photo.imageUrl" alt="">
-            <figcaption class="one__num">{{ pad(photo.number) }}</figcaption>
+            <span class="one__num">{{ pad(photo.number) }}</span>
+            <figcaption v-if="names && (photo.name || photo.title)" class="one__cap">
+              <b v-if="photo.name" class="one__name">{{ photo.name }}</b>
+              <span v-if="photo.title" class="one__title">{{ photo.title }}</span>
+            </figcaption>
           </figure>
         </main>
 
@@ -113,7 +144,7 @@ onBeforeUnmount(() => {
             <p class="how__url">{{ contestUrl }}</p>
           </div>
 
-          <p class="keys r-meta">{{ t('camp.contest.screenKeys') }}<template v-if="paused"> · {{ t('camp.contest.paused') }}</template></p>
+          <p class="keys r-meta">{{ t('camp.contest.screenKeys') }}<template v-if="autoplay"> · {{ t('camp.contest.autoplayOn') }}</template></p>
         </aside>
       </template>
     </CampStickerLayer>
@@ -148,6 +179,22 @@ onBeforeUnmount(() => {
   line-height: 1.1;
 }
 
+.one__cap {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 80%;
+  padding: 12px 20px;
+  border-radius: 10px;
+  background: rgba(17, 17, 17, 0.82);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.one__name { font-size: 34px; font-weight: 600; line-height: 1.2; }
+.one__title { font-size: 20px; line-height: 1.4; color: rgba(255, 255, 255, 0.78); }
+
 .all {
   list-style: none;
   margin: 0;
@@ -171,6 +218,21 @@ onBeforeUnmount(() => {
   color: #fff;
   font-size: 26px;
   font-weight: 600;
+}
+
+.all__name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 8px 6px;
+  background: linear-gradient(transparent, rgba(17, 17, 17, 0.85));
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .side {

@@ -1,9 +1,12 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 
-// The room screen during voting: every photo with its number, and how many
-// people have voted in each question. Admin only, because it shows every
-// entry before the voting phase too (so the screen can be set up early). No
-// names and no tallies: the room should vote on the photo, not on a lead.
+// The room screen during voting: every photo with its number and who took it,
+// and how many people have voted in each question. Admin only, because it
+// shows every entry before the voting phase too (so the screen can be set up
+// early). Names are sent so the screen can show them (the staff and alumni
+// contest reads them out in the room); the screen hides them by default for
+// roster contests. No tallies: the room should vote on the photo, not on a
+// lead, and winners are announced from the reveal page.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
   const competition = await requireAdminCompetition(getRouterParam(event, 'id') || '')
@@ -14,9 +17,11 @@ export default defineEventHandler(async (event) => {
         id: schema.competitionEntries.id,
         title: schema.competitionEntries.title,
         questionId: schema.competitionEntries.questionId,
-        createdAt: schema.competitionEntries.createdAt
+        createdAt: schema.competitionEntries.createdAt,
+        name: schema.competitionParticipants.name
       })
       .from(schema.competitionEntries)
+      .leftJoin(schema.competitionParticipants, eq(schema.competitionParticipants.id, schema.competitionEntries.participantId))
       .where(eq(schema.competitionEntries.competitionId, competition.id))
       .orderBy(asc(schema.competitionEntries.createdAt)),
     db
@@ -44,7 +49,7 @@ export default defineEventHandler(async (event) => {
   const votersBy = new Map(voters.map(row => [row.questionId ?? '', Number(row.total)]))
   setHeader(event, 'Cache-Control', 'private, no-store')
   return {
-    competition: { id: competition.id, title: competition.title, status: competition.status },
+    competition: { id: competition.id, title: competition.title, status: competition.status, accessMode: competition.accessMode },
     attendees: Number(attendees[0]?.total ?? 0),
     questions: questions.map(question => ({
       id: question.id,
@@ -57,6 +62,7 @@ export default defineEventHandler(async (event) => {
         number: numbers.get(entry.id) ?? 0,
         questionId: entry.questionId,
         title: entry.title,
+        name: entry.name ?? null,
         imageUrl: `/api/compete/${competition.id}/entries/${entry.id}/image`
       }))
       .sort((a, b) => a.number - b.number)
