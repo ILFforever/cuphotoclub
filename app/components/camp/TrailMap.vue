@@ -42,6 +42,7 @@ let data: ParkMap | null = null
 let geo: GeolocateControl | null = null
 let markers: { m: Marker, label: HTMLElement, rank: number, poi: boolean }[] = []
 let observer: MutationObserver | null = null
+let touch = false
 
 // ── Satellite photos ──
 // Sentinel-2 cloudless by EOX: free for non-commercial use (CC BY-NC-SA 4.0) with this credit. About 10 m a
@@ -283,7 +284,7 @@ function locate() {
 function setFull(on: boolean) {
   full.value = on
   document.documentElement.classList.toggle('tmap-open', on)
-  if (on) map?.cooperativeGestures.disable()
+  if (on || touch) map?.cooperativeGestures.disable()
   else map?.cooperativeGestures.enable()
   nextTick(() => { map?.resize(); placeLabels() })
 }
@@ -292,6 +293,7 @@ const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && full.value) setF
 // ── Set up ──
 
 onMounted(async () => {
+  touch = window.matchMedia('(pointer: coarse)').matches
   try {
     const [lib, res] = await Promise.all([
       import('maplibre-gl'),
@@ -317,7 +319,9 @@ onMounted(async () => {
     minZoom: 11,
     maxZoom: 18,
     attributionControl: false,
-    cooperativeGestures: true,
+    // Phones: one finger moves the map, two fingers zoom. Computers: the wheel zooms only with Ctrl or ⌘,
+    // so scrolling the page doesn't catch on the map.
+    cooperativeGestures: !touch,
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
