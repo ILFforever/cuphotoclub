@@ -110,13 +110,13 @@ const WIDE_LAYOUT = true
 const wide = computed(() => WIDE_LAYOUT || route.query.wide === '1')
 // Clearer section breaks (bigger section names, stronger bands). Preview with
 // ?sep=1 until Dean says yes, then set SECTION_BREAKS to true.
-const SECTION_BREAKS = false
+const SECTION_BREAKS = true
 const sep = computed(() => SECTION_BREAKS || route.query.sep === '1')
 
 // Camper sign-in (nickname + phone against the camp list) and the staff
 // numbers behind it. Rides on the same preview until Dean says yes, then set
 // CAMP_SIGNIN to true.
-const CAMP_SIGNIN = false
+const CAMP_SIGNIN = true
 const signin = computed(() => !props.staff && (CAMP_SIGNIN || sep.value))
 const { contacts, loading: contactsLoading } = useCampContacts(me, () => {
   if (me.value) save({ ...me.value, signed: false })
