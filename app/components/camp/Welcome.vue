@@ -89,7 +89,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = '' })
         <label v-if="!signin" for="wel-name" class="wel__ask">{{ t('camp.app.welcome.ask') }}</label>
         <p v-else class="wel__ask">{{ t('camp.app.welcome.signAsk') }}</p>
         <div class="wel__field">
-          <span class="wel__k">{{ t('camp.app.welcome.nickname') }}</span>
+          <label for="wel-name" class="wel__k">{{ t('camp.app.welcome.nickname') }}</label>
           <input id="wel-name" v-model="name" type="text" autocomplete="nickname" maxlength="40" enterkeyhint="done">
         </div>
 
