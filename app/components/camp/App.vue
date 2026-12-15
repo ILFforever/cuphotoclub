@@ -46,9 +46,12 @@ function go(next: Tab) {
 }
 
 // ── Who this phone belongs to ──
-// The welcome shows once, on the first visit; staff pages skip it.
+// The welcome shows once, on the first visit; staff pages skip it. With
+// sign-in on, a phone that picked a name before sign-in existed (signed never
+// set) sees it once more; a guest who chose to skip it is not asked again.
 const editing = ref(false)
-const showWelcome = computed(() => !props.staff && ready.value && (!me.value || editing.value))
+const showWelcome = computed(() => !props.staff && ready.value
+  && (!me.value || editing.value || (signin.value && me.value.signed === undefined)))
 function onWelcome(next: CampMe, showStickers: boolean) {
   save(next)
   stickers.set(showStickers)
