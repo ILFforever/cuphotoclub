@@ -2,13 +2,14 @@
 // During camp: what's on now, the next few things, and two reminders
 // (lights off at 22:00, tomorrow's first call). What shows under "now"
 // follows the light: the climb on Day 1, sunset at dusk, tomorrow's first
-// light after dark.
-import type { CampAp, CampTheme } from '~~/shared/camp2026'
-import { CAMP_DAYS, CAMP_LIGHTS_OUT, campSun, fromMinutes, toMinutes } from '~~/shared/camp2026'
+// light after dark. Once the day's plan is over, it shows tomorrow instead:
+// the first few items, tomorrow's route and where to find your group's staff.
+import type { CampAp, CampDay, CampTheme } from '~~/shared/camp2026'
+import { CAMP_DAYS, CAMP_LIGHTS_OUT, CAMP_ROUTES, campSun, fromMinutes, toMinutes } from '~~/shared/camp2026'
 import type { CampLang, CampMe, CampView } from '~/composables/useCamp'
 
 const props = defineProps<{ ap: CampAp, now: number, lang: CampLang, staff?: boolean, theme: CampTheme | 'red', me: CampMe | null }>()
-const emit = defineEmits<{ 'full-day': [], 'toggle-red': [] }>()
+const emit = defineEmits<{ 'full-day': [day?: CampDay], 'toggle-red': [], 'trails': [], 'help': [] }>()
 const { t } = useI18n()
 
 const day = computed(() => defaultCampDay(props.now))
@@ -71,6 +72,28 @@ const tomorrow = computed(() => {
   const first = buildCampDay(props.ap, d, { at: props.now, lang: props.lang, staff: false }).items[0]
   return first ?? null
 })
+
+// ── Nothing left today: tomorrow takes the page ──
+const dayDone = computed(() => !lead.value)
+const nextDay = computed(() => nextCampDay(day.value))
+const tmrView = computed(() => (nextDay.value ? buildCampDay(props.ap, nextDay.value, { at: props.now, lang: props.lang, staff: !!props.staff }) : null))
+const tmrItems = computed(() => tmrView.value?.items.slice(0, 5) ?? [])
+const tmrRoute = computed(() => (nextDay.value ? CAMP_ROUTES[nextDay.value]?.[0] ?? null : null))
+const tmrRouteSub = computed(() => tmrRoute.value?.stats.map((s, i) => (i ? `${s.label[props.lang]} ${s.value[props.lang]}` : s.value[props.lang])).join(' · ') ?? '')
+const tmrTitle = computed(() => {
+  if (!nextDay.value) return ''
+  return tmrRoute.value
+    ? t('camp.app.tomorrowHead', { title: tmrRoute.value.title[props.lang] })
+    : t('camp.app.tomorrowDay', { n: CAMP_DAYS[nextDay.value].n })
+})
+const tmrSub = computed(() => {
+  if (!nextDay.value) return ''
+  const parts = [campDateLabel(CAMP_DAYS[nextDay.value].date, props.lang, { weekday: 'long', day: 'numeric', month: 'short' })]
+  const first = tmrItems.value[0]
+  if (first) parts.push(t('camp.app.startsAt', { time: first.shownStart }))
+  return parts.join(' · ')
+})
+const myGroup = computed(() => (!props.staff && props.me?.group ? props.me.group : null))
 </script>
 
 <template>
@@ -93,7 +116,16 @@ const tomorrow = computed(() => {
         <p v-if="lead.item.text.detail" class="r-sub now__detail">{{ lead.item.text.detail }}</p>
         <p v-if="lead.item.text.warning" class="warnline">{{ lead.item.text.warning }}</p>
       </template>
-      <h2 v-else id="today-now" class="now__k">{{ t('camp.app.dayDone') }}</h2>
+      <template v-else>
+        <h2 id="today-now" class="now__k">{{ t('camp.app.dayDone') }}</h2>
+        <template v-if="nextDay">
+          <p class="now__title">{{ tmrTitle }}</p>
+          <p class="r-sec">{{ tmrSub }}</p>
+          <p v-if="tomorrowSun" class="r-flv now__flv">
+            {{ t('camp.app.tomorrowLight', { first: fromMinutes(tomorrowSun.firstLight), rise: fromMinutes(tomorrowSun.sunrise) }) }}
+          </p>
+        </template>
+      </template>
 
       <CampClimb v-if="showClimb" :now-min="nowMin" />
 
@@ -101,7 +133,7 @@ const tomorrow = computed(() => {
         <p class="now__sun">{{ sunsetLine }}</p>
         <p class="r-flv">{{ t('camp.app.skyUntil', { time: fromMinutes(sun.lastLight) }) }}</p>
       </template>
-      <p v-else-if="showTomorrowLight && tomorrowSun" class="r-flv now__flv">
+      <p v-else-if="!dayDone && showTomorrowLight && tomorrowSun" class="r-flv now__flv">
         {{ t('camp.app.tomorrowLight', { first: fromMinutes(tomorrowSun.firstLight), rise: fromMinutes(tomorrowSun.sunrise) }) }}
       </p>
     </section>
@@ -133,14 +165,55 @@ const tomorrow = computed(() => {
       </button>
     </section>
 
-    <section v-if="lights || tomorrow" class="remind" :aria-label="t('camp.app.tomorrow')">
+    <template v-if="dayDone && nextDay">
+      <section v-if="tmrItems.length" class="sec today-next" aria-labelledby="today-tmr">
+        <h2 id="today-tmr" class="r-lbl">{{ t('camp.app.tomorrowPlan') }}</h2>
+        <ul class="rows">
+          <li v-for="i in tmrItems" :key="i.key" class="nx">
+            <span class="nx__time num">{{ i.shownStart }}</span>
+            <span>
+              <span class="nx__title">{{ i.text.title }}</span>
+              <span v-if="i.text.place || i.shownEnd" class="r-sec nx__sub">
+                {{ [i.text.place, i.shownEnd ? t('camp.app.until', { time: i.shownEnd }) : ''].filter(Boolean).join(' · ') }}
+              </span>
+              <span v-if="i.text.warning" class="warnline">{{ i.text.warning }}</span>
+            </span>
+          </li>
+        </ul>
+        <button type="button" class="link" @click="emit('full-day', nextDay)">
+          <span>{{ t('camp.app.tomorrowFull') }}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+        </button>
+      </section>
+
+      <div class="go">
+        <button v-if="tmrRoute" type="button" class="go__row" @click="emit('trails')">
+          <svg class="go__icon go__icon--trail" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15M9 3.236v15" /></svg>
+          <span class="go__t">
+            {{ t('camp.app.routeTomorrow', { title: tmrRoute.title[lang] }) }}
+            <span class="r-sec">{{ tmrRouteSub }}</span>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+        </button>
+        <button v-if="myGroup" type="button" class="go__row" @click="emit('help')">
+          <svg class="go__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+          <span class="go__t">
+            {{ t('camp.app.groupStaffRow', { n: myGroup }) }}
+            <span class="r-sec">{{ t('camp.app.groupStaffSub') }}</span>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+        </button>
+      </div>
+    </template>
+
+    <section v-if="lights || (tomorrow && !dayDone)" class="remind" :aria-label="t('camp.app.tomorrow')">
       <div v-if="lights" class="remind__row">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
         <span class="remind__t">{{ t('camp.app.lightsOutRow', { time: lights.time }) }}</span>
         <span class="r-sec num">{{ lights.left }}</span>
         <CampSticker v-if="theme === 'dusk' || theme === 'dark'" name="sleep" :h="71" class="stk-sleep" />
       </div>
-      <div v-if="tomorrow" class="remind__row">
+      <div v-if="tomorrow && !dayDone" class="remind__row">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v8M4.93 10.93l1.41 1.41M2 18h2M20 18h2M19.07 10.93l-1.41 1.41M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0" /></svg>
         <span class="remind__t">
           {{ t('camp.app.tomorrowStart', { time: tomorrow.shownStart, title: tomorrow.text.title }) }}
@@ -191,4 +264,24 @@ const tomorrow = computed(() => {
 .remind__row svg { width: 20px; height: 20px; flex: none; margin-top: 2px; fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .remind__t { flex: 1; font-weight: 500; }
 .remind__flv { display: block; font-weight: 400; }
+.go { margin-top: 16px; border-top: 8px solid var(--band); }
+.go__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.go__row svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.go__row .go__icon--trail { stroke: var(--trail); }
+.go__t { flex: 1; }
+.go__t .r-sec { display: block; font-weight: 400; }
 </style>

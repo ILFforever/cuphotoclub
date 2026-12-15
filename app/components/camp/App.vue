@@ -6,7 +6,7 @@
 // The tab lives in `?tab=`, so a link can open a tab and Back works.
 // Colours follow the light on the plateau (day, dusk, dark); red mode is for
 // night shooting. Temporary: see shared/camp2026.ts for how to take it down.
-import type { CampPhase } from '~~/shared/camp2026'
+import type { CampDay, CampPhase } from '~~/shared/camp2026'
 import { CAMP_DEPART, bangkokNow, campDayOf, campSun, fromMinutes, CAMP_DAYS } from '~~/shared/camp2026'
 import type { CampLang, CampMe } from '~/composables/useCamp'
 
@@ -39,7 +39,14 @@ const tab = computed<Tab | null>(() => {
   return typeof q === 'string' && (list as string[]).includes(q) ? q as Tab : list[0]!
 })
 
-function go(next: Tab) {
+// Today's "tomorrow's full schedule" link opens Schedule on that day.
+const schedDay = ref<CampDay | undefined>()
+function openDay(d?: CampDay) {
+  go('schedule', d)
+}
+
+function go(next: Tab, day?: CampDay) {
+  schedDay.value = day
   if (next === tab.value || !tabs.value.includes(next)) return
   router.replace({ query: { ...route.query, tab: next } })
   if (import.meta.client) window.scrollTo({ top: 0 })
@@ -91,7 +98,6 @@ const dayLine = computed(() => {
   const date = campDateLabel(today.value.date, lang.value)
   return d ? `${t('camp.app.day', { n: CAMP_DAYS[d].n })} · ${date}` : date
 })
-const heroLabel = computed(() => t(`camp.app.heroLabel.${theme.value === 'red' ? 'dark' : theme.value}`))
 const prepSoon = computed(() => {
   const days = Math.round((Date.parse(`${CAMP_DEPART.date}T00:00:00Z`) - Date.parse(`${today.value.date}T00:00:00Z`)) / 86_400_000)
   if (days <= 0) return t('camp.app.soonToday')
@@ -210,7 +216,7 @@ const TAB_ICON: Record<Tab, string> = {
       <h1 class="hero-t hero-t--big">{{ t('camp.app.placeName') }}</h1>
       <p class="hero-soon"><span>{{ prepSoon }}</span><span class="hero-s">{{ departs }}</span></p>
     </CampHero>
-    <CampHero v-else-if="tab === 'today'" :set="theme === 'red' ? 'dark' : theme" :label="heroLabel" :height="176" :lang="lang" :red="red">
+    <CampHero v-else-if="tab === 'today'" :set="theme === 'red' ? 'dark' : theme" :label="''" :height="176" :lang="lang" :red="red">
       <h1 class="hero-t">{{ t('camp.app.placeName') }}</h1>
       <p v-if="sunsetLine" class="hero-s hero-s--strong">{{ sunsetLine }}</p>
       <p v-else class="hero-s">{{ dayLine }} · <span class="num">{{ clock }}</span></p>
@@ -253,8 +259,10 @@ const TAB_ICON: Record<Tab, string> = {
           :staff="!!props.staff"
           :theme="theme"
           :me="me"
-          @full-day="go('schedule')"
+          @full-day="openDay"
           @toggle-red="toggleRed"
+          @trails="go('trails')"
+          @help="go('help')"
         />
         <CampSchedule
           v-else-if="tab === 'schedule'"
@@ -263,6 +271,7 @@ const TAB_ICON: Record<Tab, string> = {
           :lang="lang"
           :staff="!!props.staff"
           :link-trails="tabs.includes('trails')"
+          :start-day="schedDay"
           @trails="go('trails')"
         />
         <CampTrails v-else-if="tab === 'trails'" :now="now" :lang="lang" />

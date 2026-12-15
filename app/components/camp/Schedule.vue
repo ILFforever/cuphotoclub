@@ -4,11 +4,11 @@ import type { CampAp, CampDay } from '~~/shared/camp2026'
 import { CAMP_DAY_KEYS, CAMP_LIGHTS_OUT, CAMP_ROUTES, toMinutes } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
 
-const props = defineProps<{ ap: CampAp, now: number, lang: CampLang, staff?: boolean, linkTrails?: boolean }>()
+const props = defineProps<{ ap: CampAp, now: number, lang: CampLang, staff?: boolean, linkTrails?: boolean, startDay?: CampDay }>()
 const emit = defineEmits<{ trails: [] }>()
 const { t } = useI18n()
 
-const day = ref<CampDay>(defaultCampDay(props.now))
+const day = ref<CampDay>(props.startDay ?? defaultCampDay(props.now))
 const view = computed(() => buildCampDay(props.ap, day.value, { at: props.now, lang: props.lang, staff: !!props.staff }))
 // Every trail of the day gets its own card, so Thu 17 shows both the sunrise walk and the waterfall trail.
 const routes = computed(() => (CAMP_ROUTES[day.value] ?? []).map(r => ({
