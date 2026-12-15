@@ -28,7 +28,9 @@ function toggle() {
     const p: Record<string, string> = {}
     if (r.bottom + 8 + MENU_H > window.innerHeight && r.top - 8 - MENU_H > 0) p.bottom = `${Math.round(window.innerHeight - r.top + 8)}px`
     else p.top = `${Math.round(r.bottom + 8)}px`
-    if (r.right - MENU_W < 8) p.left = `${Math.round(r.left)}px`
+    const rail = btn.value.closest('.rail__tools')
+    if (rail) p.left = `${Math.round(rail.getBoundingClientRect().left)}px`
+    else if (r.right - MENU_W < 8) p.left = `${Math.round(r.left)}px`
     else p.right = `${Math.round(window.innerWidth - r.right)}px`
     pos.value = p
   }
