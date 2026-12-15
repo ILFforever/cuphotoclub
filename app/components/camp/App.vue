@@ -106,7 +106,7 @@ const sunsetLine = computed(() => {
 })
 // Tablet and desktop layout. Preview with ?wide=1 until it is switched on for
 // everyone (WIDE_LAYOUT).
-const WIDE_LAYOUT = false
+const WIDE_LAYOUT = true
 const wide = computed(() => WIDE_LAYOUT || route.query.wide === '1')
 const pageTitle = computed(() => (tab.value ? t(`camp.app.tabs.${tab.value}`) : ''))
 
