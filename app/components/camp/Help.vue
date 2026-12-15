@@ -87,6 +87,14 @@ const chev = 'm6 9 6 6 6-6'
           <span class="r-sec">{{ t('camp.app.parkOfficeSub') }}</span>
         </li>
         <li class="team team--new">
+          <a class="team__tel" href="tel:042871016">{{ t('camp.app.hospitalTitle') }}</a>
+          <span class="r-sec">{{ t('camp.app.hospitalSub') }}</span>
+        </li>
+        <li class="team team--new">
+          <span>{{ t('camp.app.touristAidTitle') }}</span>
+          <span class="r-sec"><a class="team__num" href="tel:0838731031">{{ t('camp.app.touristAidTop') }} 083-873-1031</a> · <a class="team__num" href="tel:0838937473">{{ t('camp.app.touristAidBase') }} 083-893-7473</a></span>
+        </li>
+        <li class="team team--new">
           <span>{{ t('camp.app.otherNumsTitle') }}</span>
           <span class="r-sec"><a class="team__num" href="tel:191">{{ t('camp.app.police') }} 191</a> · <a class="team__num" href="tel:1155">{{ t('camp.app.touristPolice') }} 1155</a></span>
         </li>
