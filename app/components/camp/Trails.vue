@@ -63,6 +63,7 @@ const nearby = computed(() => {
     </section>
 
     <section class="more">
+      <h2 class="r-lbl sec-new more__h">{{ t('camp.app.secMore') }}</h2>
       <details class="fold">
         <summary>
           <span>{{ t('camp.app.nearbyTitle') }}<span class="r-sub">{{ nearby }}</span></span>

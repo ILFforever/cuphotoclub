@@ -178,6 +178,7 @@ const chev = 'm6 9 6 6 6-6'
       </dl>
     </section>
 
+    <h3 class="r-lbl sec-new prep-know">{{ t('camp.app.secKnow') }}</h3>
     <details class="fold prep-fold">
       <summary>
         <span><b>{{ t('camp.app.onTopTitle') }}</b><span class="r-sec">{{ t('camp.app.onTopSummary') }}</span></span>

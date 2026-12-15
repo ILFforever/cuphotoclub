@@ -108,6 +108,10 @@ const sunsetLine = computed(() => {
 // everyone (WIDE_LAYOUT).
 const WIDE_LAYOUT = true
 const wide = computed(() => WIDE_LAYOUT || route.query.wide === '1')
+// Clearer section breaks (bigger section names, stronger bands). Preview with
+// ?sep=1 until Dean says yes, then set SECTION_BREAKS to true.
+const SECTION_BREAKS = false
+const sep = computed(() => SECTION_BREAKS || route.query.sep === '1')
 const pageTitle = computed(() => (tab.value ? t(`camp.app.tabs.${tab.value}`) : ''))
 
 // Background of the page behind the app, and the phone's status bar colour.
@@ -140,7 +144,7 @@ const TAB_ICON: Record<Tab, string> = {
 </script>
 
 <template>
-  <div class="camp" :class="[`camp--${theme}`, { 'camp--nostick': !stickers.on.value, 'camp--rail': tabs.length > 0, 'camp--wide': wide }]">
+  <div class="camp" :class="[`camp--${theme}`, { 'camp--nostick': !stickers.on.value, 'camp--rail': tabs.length > 0, 'camp--wide': wide, 'camp--sep': sep }]">
     <!-- Wide screens: the camp's name, the tabs and the tools in a side rail,
          in place of the bottom tab bar and the tools on the cover. -->
     <aside v-if="tabs.length" class="rail" :aria-label="t('camp.app.nav')">
@@ -552,6 +556,35 @@ const TAB_ICON: Record<Tab, string> = {
    red mode so nothing bright breaks night vision. */
 .camp .mascot { pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .camp--nostick .mascot, .camp--red .mascot { display: none !important; }
+
+/* Section breaks (camp--sep). Every section starts with a real heading and
+   sits on its own between bands, so sections no longer run together. */
+.camp .sec-new { display: none; }
+.camp--sep .sec-new { display: block; }
+.camp--sep { --band-w: 12px; }
+.camp--sep.camp--day { --band: #ECEBE7; }
+.camp--sep.camp--dusk { --band: #2B2926; }
+.camp--sep.camp--dark { --band: #1F2226; }
+.camp--sep.camp--red { --band: #170605; }
+.camp.camp--sep h2.r-lbl, .camp.camp--sep h3.r-lbl {
+  font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: 0; color: var(--ink); margin: 0 0 12px;
+}
+.camp.camp--sep .route > p.r-lbl { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+.camp.camp--sep .d0,
+.camp.camp--sep .route,
+.camp.camp--sep .more,
+.camp.camp--sep .remind,
+.camp.camp--sep .prep-fold { border-top-width: var(--band-w); }
+.camp.camp--sep .d0 { padding-top: 20px; }
+.camp.camp--sep .pack__note { padding-bottom: 20px; }
+.camp.camp--sep .prep-know { border-top: var(--band-w) solid var(--band); padding: 20px 16px 0; margin: 0; }
+.camp.camp--sep .prep-know + .prep-fold { border-top: 0; }
+.camp.camp--sep .more__h { padding-top: 20px; margin-bottom: 4px; }
+.camp.camp--sep .today-next { border-top: var(--band-w) solid var(--band); margin-top: 16px; padding-top: 20px; }
+.camp.camp--sep .hs { padding-top: 20px; padding-bottom: 20px; }
+.camp.camp--sep .hs + .hs { border-top: var(--band-w) solid var(--band); }
+.camp.camp--sep .hs .rows > li:last-child,
+.camp.camp--sep .hs .fold:last-of-type { border-bottom: 0; }
 
 /* Type roles and small parts shared by the camp tab components. */
 .camp .r-lbl { font-size: 13px; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; color: var(--ink); }

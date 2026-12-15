@@ -21,7 +21,7 @@ const chev = 'm6 9 6 6 6-6'
 
 <template>
   <div>
-    <section class="sec" aria-labelledby="help-sos">
+    <section class="sec hs" aria-labelledby="help-sos">
       <h2 id="help-sos" class="r-lbl">{{ t('camp.app.sosTitle') }}</h2>
       <a class="sos" href="tel:1669">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
@@ -30,7 +30,7 @@ const chev = 'm6 9 6 6 6-6'
       <p class="r-sub sos__note">{{ t('camp.app.emergencyLead') }} {{ t('camp.app.sosNote') }}</p>
     </section>
 
-    <section class="sec" aria-labelledby="help-team">
+    <section class="sec hs" aria-labelledby="help-team">
       <h2 id="help-team" class="r-lbl">{{ t('camp.app.teamTitle') }}</h2>
       <ul class="rows">
         <li class="team">
@@ -44,7 +44,8 @@ const chev = 'm6 9 6 6 6-6'
       </ul>
     </section>
 
-    <section class="sec">
+    <section class="sec hs">
+      <h2 class="r-lbl sec-new">{{ t('camp.app.secKnow') }}</h2>
       <details class="fold">
         <summary>
           <span>{{ t('camp.app.trailSafety') }}<span class="r-sub fold__sum">{{ t('camp.app.trailSafetySummary') }}</span></span>
@@ -75,7 +76,8 @@ const chev = 'm6 9 6 6 6-6'
       </details>
     </section>
 
-    <section class="sec">
+    <section class="sec hs">
+      <h2 class="r-lbl sec-new">{{ t('camp.app.secSettings') }}</h2>
       <div class="setting">
         <span>{{ t('camp.app.redMode') }}<span class="r-sub">{{ t('camp.app.redModeHint') }}</span></span>
         <button type="button" class="pill" :aria-pressed="red" @click="emit('toggle-red')">

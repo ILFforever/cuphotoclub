@@ -106,7 +106,7 @@ const tomorrow = computed(() => {
       </p>
     </section>
 
-    <section v-if="upNext.length" class="sec" aria-labelledby="today-next">
+    <section v-if="upNext.length" class="sec today-next" aria-labelledby="today-next">
       <h2 id="today-next" class="r-lbl">{{ t('camp.app.next') }}</h2>
       <ul class="rows">
         <li v-for="i in upNext" :key="i.key" class="nx">

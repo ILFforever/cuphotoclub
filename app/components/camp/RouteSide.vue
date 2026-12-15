@@ -37,6 +37,10 @@ const mid = computed(() => {
   const half = total.value / 2
   return list.reduce((a, s) => (Math.abs(s.km! - half) < Math.abs(a.km! - half) ? s : a))
 })
+// On a slope the middle label sits under its dot, inside the hill, so it never
+// runs into the end label on the bottom line.
+const midX = computed(() => (mid.value ? Math.min(Math.max(xOf(mid.value.km!), 70), 270) : 0))
+const midY = computed(() => (!mid.value ? 0 : shape.value === 'flat' ? 82 : yOf(xOf(mid.value.km!)) + 20))
 const kmText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 const flatLabel = computed(() => (props.lang === 'th' ? 'ราบเกือบตลอดทาง' : 'Flat most of the way'))
 </script>
@@ -61,8 +65,8 @@ const flatLabel = computed(() => (props.lang === 'th' ? 'ราบเกือ�
       />
     </template>
     <text x="0" y="82" class="side__t side__t--lbl">{{ stops[0]?.name[lang] }}</text>
-    <text v-if="mid" :x="Math.min(Math.max(xOf(mid.km!), 90), 250)" y="82" text-anchor="middle" class="side__t side__t--lbl">
-      {{ mid.name[lang] }} {{ kmText(mid.km!) }}
+    <text v-if="mid" :x="midX" :y="midY" text-anchor="middle" class="side__t side__t--lbl">
+      {{ mid.name[lang] }} {{ t('camp.app.km', { n: kmText(mid.km!) }) }}
     </text>
     <text x="358" y="82" text-anchor="end" class="side__t side__t--lbl side__t--end">
       {{ stops[stops.length - 1]?.name[lang] }} {{ t('camp.app.km', { n: kmText(total) }) }}
