@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The camp app: one page that changes with the camp's phase.
-//   before the bus leaves (15 Dec 21:00): Prepare · Schedule · Help
+//   before the bus leaves (15 Dec 21:00): Prepare · Today · Schedule · Trails · Help
 //   during camp:                          Today · Schedule · Trails · Help
 //   after camp (21 Dec 06:00):            one recap page, no tabs
 // The tab lives in `?tab=`, so a link can open a tab and Back works.
@@ -14,7 +14,7 @@ const props = defineProps<{ staff?: boolean }>()
 
 type Tab = 'prep' | 'today' | 'schedule' | 'trails' | 'help'
 const TABS: Record<Exclude<CampPhase, 'after'>, Tab[]> = {
-  before: ['prep', 'schedule', 'help'],
+  before: ['prep', 'today', 'schedule', 'trails', 'help'],
   during: ['today', 'schedule', 'trails', 'help']
 }
 
