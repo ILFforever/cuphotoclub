@@ -41,6 +41,14 @@ const chev = 'm6 9 6 6 6-6'
           <span>{{ t('camp.app.rangersTitle') }}</span>
           <span class="r-sec">{{ t('camp.app.rangersSub') }}</span>
         </li>
+        <li class="team team--new">
+          <a class="team__tel" href="tel:042810833">{{ t('camp.app.parkOfficeTitle') }}</a>
+          <span class="r-sec">{{ t('camp.app.parkOfficeSub') }}</span>
+        </li>
+        <li class="team team--new">
+          <span>{{ t('camp.app.otherNumsTitle') }}</span>
+          <span class="r-sec"><a class="team__num" href="tel:191">{{ t('camp.app.police') }} 191</a> · <a class="team__num" href="tel:1155">{{ t('camp.app.touristPolice') }} 1155</a></span>
+        </li>
       </ul>
     </section>
 
@@ -128,6 +136,8 @@ const chev = 'm6 9 6 6 6-6'
 .sos__sub { display: block; font-size: 13px; }
 .sos__note { margin-top: 8px; }
 .team { display: flex; flex-direction: column; padding: 12px 0; }
+.team--new { display: none; }
+.team__tel, .team__num { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .fold__sum { display: block; }
 .bullets { margin: 0; padding: 0 0 12px 18px; }
 .bullets li { padding: 3px 0; }
