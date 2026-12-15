@@ -31,6 +31,9 @@ const el = ref<HTMLElement | null>(null)
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
 const full = ref(false)
 const locating = ref<'off' | 'wait' | 'on' | 'denied'>('off')
+// Satellite photos: an online extra over the offline map. 'lost' when there's no signal or the photos fail.
+const sat = ref<'off' | 'wait' | 'on' | 'lost'>('off')
+const redMode = ref(false)
 const anyPlaced = computed(() => props.routes.some(r => data?.routes[r.id]?.placed.length))
 
 let ml: typeof import('maplibre-gl') | null = null
@@ -39,6 +42,51 @@ let data: ParkMap | null = null
 let geo: GeolocateControl | null = null
 let markers: { m: Marker, label: HTMLElement, rank: number, poi: boolean }[] = []
 let observer: MutationObserver | null = null
+
+// ── Satellite photos ──
+// Sentinel-2 cloudless by EOX: free for non-commercial use (CC BY-NC-SA 4.0) with this credit. About 10 m a
+// pixel, so it shows forest, meadows and cliff edges, not single paths. Never cached: it needs signal.
+const SAT_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg'
+const SAT_CREDIT = 'https://s2maps.eu'
+// Layers the photos replace; paths, routes and stops stay on top.
+const BASE_FILLS = ['wood', 'water', 'stream', 'building', 'road', 'track']
+let satTimer: ReturnType<typeof setTimeout> | null = null
+let satErrors = 0
+
+function satLook(theme: string) {
+  // Dimmer photos at dusk and night so the page doesn't glare.
+  return theme === 'day' ? { 'raster-brightness-max': 1, 'raster-saturation': 0 } : { 'raster-brightness-max': theme === 'dusk' ? 0.75 : 0.55, 'raster-saturation': -0.3 }
+}
+
+function showSat(on: boolean) {
+  if (!map?.isStyleLoaded()) return
+  if (on && !map.getSource('sat')) {
+    map.addSource('sat', { type: 'raster', tiles: [SAT_TILES], tileSize: 256, maxzoom: 16 })
+    map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: satLook(palette().theme) }, 'path')
+  }
+  if (map.getLayer('sat')) map.setLayoutProperty('sat', 'visibility', on ? 'visible' : 'none')
+  for (const id of BASE_FILLS) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible')
+  restyle()
+}
+
+function setSat(on: boolean) {
+  if (satTimer) clearTimeout(satTimer)
+  if (!on) { sat.value = 'off'; showSat(false); return }
+  if (!navigator.onLine) { sat.value = 'lost'; return }
+  sat.value = 'wait'
+  satErrors = 0
+  showSat(true)
+  // No photo in 12 s: treat it as no signal and stay on the offline map.
+  satTimer = setTimeout(() => { if (sat.value === 'wait') loseSat() }, 12000)
+}
+
+function loseSat() {
+  if (satTimer) clearTimeout(satTimer)
+  sat.value = 'lost'
+  showSat(false)
+}
+
+function onOffline() { if (sat.value === 'on' || sat.value === 'wait') loseSat() }
 
 // ── Colours: from the camp page's own palette, so day, dusk, dark and red all follow. ──
 
@@ -58,7 +106,7 @@ function palette() {
   return {
     bg: v('--bg'), ink: v('--ink'), sub: v('--sub'), line: v('--line'), band: v('--band'),
     wood: v('--trail-bg'), trail: v('--trail'), road: v('--tool-line'), other: v('--trail-line'),
-    route: v('--accent'), water, stream, red: theme === 'red'
+    route: v('--accent'), water, stream, red: theme === 'red', theme
   }
 }
 
@@ -90,10 +138,22 @@ function style(c: ReturnType<typeof palette>) {
 function restyle() {
   if (!map?.isStyleLoaded()) return
   const c = palette()
+  redMode.value = c.red
+  // Red mode keeps night vision: no photos.
+  if (c.red && sat.value !== 'off') { setSat(false); return }
+  const photo = sat.value === 'on' || sat.value === 'wait'
   for (const l of style(c).layers) {
     const paint = l.paint as Record<string, unknown>
     for (const [k, v] of Object.entries(paint)) map.setPaintProperty(l.id, k, v)
   }
+  if (photo) {
+    // Over photos: light paths and a dark edge on the route, so both read on forest and rock.
+    map.setPaintProperty('path', 'line-color', '#FFFFFF')
+    map.setPaintProperty('path', 'line-opacity', 0.75)
+    map.setPaintProperty('other', 'line-color', 'rgba(255,255,255,0.7)')
+    map.setPaintProperty('route-case', 'line-color', 'rgba(0,0,0,0.55)')
+  }
+  if (map.getLayer('sat')) for (const [k, v] of Object.entries(satLook(c.theme))) map.setPaintProperty('sat', k, v)
 }
 
 // ── Data for the chosen day ──
@@ -172,29 +232,33 @@ function drawStops() {
 
 // Each name goes right of its dot, or left when that side is taken or off the map; failing both it hides,
 // so the map never stacks text or runs it under the buttons.
+const SIDES = ['is-left', 'is-up', 'is-down', 'is-start', 'is-end']
+
 function placeLabels() {
   if (!el.value) return
   const frame = el.value.getBoundingClientRect()
   const tools = box.value?.querySelector('.tmap__tools')?.getBoundingClientRect()
-  const taken: DOMRect[] = tools ? [tools] : []
+  const taken: { r: DOMRect, own?: Marker }[] = tools ? [{ r: tools }] : []
   const showPois = map!.getZoom() >= 14
   box.value?.classList.toggle('tmap--pois', showPois)
-  const free = (r: DOMRect) => r.left >= frame.left + 4 && r.right <= frame.right - 4 && r.top >= frame.top && r.bottom <= frame.bottom
-    && !taken.some(o => r.left < o.right + 4 && r.right + 4 > o.left && r.top < o.bottom + 2 && r.bottom + 2 > o.top)
+  // A label may sit next to its own dot, never over another dot, label or the buttons.
+  const free = (r: DOMRect, self: Marker) => r.left >= frame.left + 4 && r.right <= frame.right - 4 && r.top >= frame.top && r.bottom <= frame.bottom
+    && !taken.some(({ r: o, own }) => own !== self && r.left < o.right + 4 && r.right + 4 > o.left && r.top < o.bottom + 2 && r.bottom + 2 > o.top)
   // Stop dots first, so a place's name never covers one.
-  for (const x of markers) if (!x.poi) taken.push(x.m.getElement().getBoundingClientRect())
+  for (const x of markers) if (!x.poi) taken.push({ r: x.m.getElement().getBoundingClientRect(), own: x.m })
   for (const x of [...markers].sort((a, b) => a.rank - b.rank)) {
-    x.label.classList.remove('is-hidden', 'is-left', 'is-up', 'is-down')
+    x.label.classList.remove('is-hidden', ...SIDES)
     if (x.poi && !showPois) { x.label.classList.add('is-hidden'); continue }
     let r = x.label.getBoundingClientRect()
-    for (const side of ['is-left', 'is-up', 'is-down']) {
-      if (free(r)) break
-      x.label.classList.remove('is-left', 'is-up', 'is-down')
-      x.label.classList.add(side)
+    // Right, then left, then above or below: centred, then running right or left from the dot (near the map's edges).
+    for (const side of ['is-left', 'is-up', 'is-down', 'is-up is-start', 'is-down is-start', 'is-up is-end', 'is-down is-end']) {
+      if (free(r, x.m)) break
+      x.label.classList.remove(...SIDES)
+      x.label.classList.add(...side.split(' '))
       r = x.label.getBoundingClientRect()
     }
-    if (!free(r)) { x.label.classList.remove('is-left', 'is-up', 'is-down'); x.label.classList.add('is-hidden'); continue }
-    taken.push(r)
+    if (!free(r, x.m)) { x.label.classList.remove(...SIDES); x.label.classList.add('is-hidden'); continue }
+    taken.push({ r })
   }
 }
 
@@ -280,6 +344,13 @@ onMounted(async () => {
   })
   map.on('moveend', placeLabels)
   map.on('resize', placeLabels)
+  map.on('sourcedata', (e) => {
+    if (e.sourceId === 'sat' && e.tile && sat.value === 'wait') { if (satTimer) clearTimeout(satTimer); sat.value = 'on' }
+  })
+  map.on('error', (e: { sourceId?: string }) => {
+    if (e.sourceId === 'sat' && sat.value !== 'off' && ++satErrors >= 4 && sat.value === 'wait') loseSat()
+  })
+  window.addEventListener('offline', onOffline)
   // Follow the page's colour changes (time of day, the colour menu, red mode).
   const root = box.value?.closest('.camp')
   if (root) {
@@ -295,6 +366,8 @@ watch(() => props.lang, () => drawStops())
 onBeforeUnmount(() => {
   observer?.disconnect()
   window.removeEventListener('keydown', onKey)
+  window.removeEventListener('offline', onOffline)
+  if (satTimer) clearTimeout(satTimer)
   document.documentElement.classList.remove('tmap-open')
   map?.remove()
   map = null
@@ -327,12 +400,19 @@ onBeforeUnmount(() => {
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5" /></svg>
           </button>
         </div>
+        <button v-if="!redMode" type="button" class="tbtn tbtn--sat" :class="{ 'is-on': sat === 'on', 'is-wait': sat === 'wait' }" :aria-label="t('camp.app.mapSat')" :aria-pressed="sat === 'on' || sat === 'wait'" :title="t('camp.app.mapSat')" @click="setSat(sat === 'off' || sat === 'lost')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z" /><path d="m3 13 9 5 9-5" /></svg>
+        </button>
       </div>
       <p v-if="locating === 'denied'" class="tmap__note" role="status">{{ t('camp.app.mapLocDenied') }}</p>
+      <p v-else-if="sat === 'lost'" class="tmap__note" role="status">{{ t('camp.app.mapSatLost') }}</p>
     </div>
     <p class="tmap__foot r-sub">
       <span v-if="anyPlaced">{{ t('camp.app.mapApprox') }} · </span>
       <a class="tmap__credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{{ t('camp.app.mapCredit') }}</a>
+      <template v-if="sat === 'on' || sat === 'wait'">
+        · <a class="tmap__credit" :href="SAT_CREDIT" target="_blank" rel="noopener">{{ t('camp.app.mapSatCredit') }}</a>
+      </template>
     </p>
   </section>
 </template>
@@ -364,6 +444,9 @@ onBeforeUnmount(() => {
 .tbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tbtn.is-on { color: var(--accent); }
 .tbtn.is-on svg { fill: currentColor; }
+.tbtn--sat { border-radius: 10px; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / 0.12); }
+.tbtn--sat.is-on svg { fill: none; }
+.tbtn--sat.is-on { box-shadow: 0 0 0 1.5px var(--accent), 0 1px 3px rgb(0 0 0 / 0.12); }
 .tbtn.is-wait svg { animation: tmap-pulse 1s ease-in-out infinite; }
 @keyframes tmap-pulse { 50% { opacity: 0.35; } }
 
@@ -386,6 +469,8 @@ onBeforeUnmount(() => {
 .tmap :deep(.tmk__lbl.is-up), .tmap :deep(.tmk__lbl.is-down) { left: 50%; right: auto; transform: translateX(-50%); }
 .tmap :deep(.tmk__lbl.is-up) { top: auto; bottom: 20px; }
 .tmap :deep(.tmk__lbl.is-down) { top: 20px; }
+.tmap :deep(.tmk__lbl.is-start) { left: -4px; right: auto; transform: none; }
+.tmap :deep(.tmk__lbl.is-end) { left: auto; right: 0; transform: none; }
 .tmap :deep(.tmk__lbl.is-hidden) { visibility: hidden; }
 
 /* Named places: a small ring, shown only when zoomed in. */
