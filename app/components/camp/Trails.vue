@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// During camp: each hiking day's route as a list of stops, plus what's near the lodging. The offline map (MapLibre with an
-// OpenStreetMap extract) waits for its packages to be approved.
+// During camp: each hiking day's route as a list of stops, plus what's near the lodging. The offline route map
+// (TrailMap.vue: MapLibre with an OpenStreetMap extract) shows only in the ?sep=1 preview for now.
 import type { CampDay } from '~~/shared/camp2026'
 import { CAMP_DAYS, CAMP_NEARBY, CAMP_PARK_HOURS, CAMP_ROUTES } from '~~/shared/camp2026'
 import type { CampLang } from '~/composables/useCamp'
+import type { CampMapTheme } from '~/utils/campMap'
 
-const props = defineProps<{ now: number, lang: CampLang }>()
+const props = defineProps<{ now: number, lang: CampLang, theme: CampMapTheme, preview?: boolean }>()
 const { t } = useI18n()
 
 const DAYS = (Object.keys(CAMP_ROUTES) as CampDay[])
@@ -26,6 +27,9 @@ const nearby = computed(() => {
   <div>
     <CampDayChips v-model="day" :days="DAYS" :lang="lang" :label="t('camp.app.tabs.trails')" />
     <CampSunLine :day="day" />
+    <ClientOnly v-if="props.preview">
+      <LazyCampTrailMap :routes="routes" :lang="lang" :theme="theme" />
+    </ClientOnly>
 
     <section class="side">
       <a class="maps" :href="mapsUrl" target="_blank" rel="noopener">

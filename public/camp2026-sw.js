@@ -7,11 +7,17 @@
 // working from this cache:
 //   • the page and the live schedule: network first, cache when offline
 //   • scripts, styles and fonts: cache first, refreshed in the background
+//   • the route map's tile file (map/plateau-<date>.pmtiles, a few MB): kept
+//     once and never refreshed, since its name changes with its content. It
+//     is fetched whole (no range requests) by app/utils/campMap.ts, which also
+//     warms the map's code and tiles while there is signal. The map style is
+//     built in code and draws no text, so there are no glyph or sprite files.
 // To take it down, delete this file; browsers drop a worker whose script 404s.
 
 const CACHE = 'camp2026-v3'
 const AP = '/api/events/phukradueng-2026/ap'
 const NETWORK_TIMEOUT_MS = 4000
+const MAP = '/events/phukradueng-2026/map/'
 // Cover photos change with the time of day, so keep all of them for the plateau.
 const COVERS = [1, 2, 3, 4].map(n => `/events/phukradueng-2026/camp-cover-${n}.jpg`)
 // The mascot stickers too, so the pages look the same without signal.
@@ -76,6 +82,23 @@ async function cacheFirst(request, event) {
   return refresh
 }
 
+// Cache once, for the map tiles: a hit is never fetched again, and keeping a
+// new tile file drops the old one.
+async function cacheOnce(request) {
+  const cache = await caches.open(CACHE)
+  const hit = await cache.match(request)
+  if (hit) return hit
+  const res = await fetch(request)
+  if (res.ok && res.status === 200) {
+    await cache.put(request, res.clone())
+    const keys = await cache.keys()
+    await Promise.all(keys
+      .filter(k => new URL(k.url).pathname.startsWith(MAP) && k.url !== request.url)
+      .map(k => cache.delete(k)))
+  }
+  return res
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
@@ -88,6 +111,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname === AP) {
     event.respondWith(networkFirst(request, AP))
+    return
+  }
+  if (url.pathname.startsWith(MAP)) {
+    event.respondWith(cacheOnce(request))
     return
   }
   // Other API calls (like the staff sync page) always go to the network.

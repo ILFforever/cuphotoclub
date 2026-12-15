@@ -132,6 +132,13 @@ onMounted(() => {
   for (const scope of ['/events/phukradueng-2026', '/th/events/phukradueng-2026']) {
     navigator.serviceWorker.register('/camp2026-sw.js', { scope }).catch(() => {})
   }
+  // With the route map on (preview for now), fetch its code and tiles while
+  // there is signal, once the worker controls the page so it keeps them.
+  if (!sep.value) return
+  const warm = () => { import('~/utils/campMap').then(m => m.warmCampMap()).catch(() => {}) }
+  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 5000 }) : setTimeout(warm, 2000))
+  if (navigator.serviceWorker.controller) later()
+  else navigator.serviceWorker.addEventListener('controllerchange', later, { once: true })
 })
 
 const TAB_ICON: Record<Tab, string> = {
@@ -246,7 +253,7 @@ const TAB_ICON: Record<Tab, string> = {
           :link-trails="tabs.includes('trails')"
           @trails="go('trails')"
         />
-        <CampTrails v-else-if="tab === 'trails'" :now="now" :lang="lang" />
+        <CampTrails v-else-if="tab === 'trails'" :now="now" :lang="lang" :theme="theme" :preview="sep" />
         <CampHelp
           v-else-if="tab === 'help'"
           :red="red"
