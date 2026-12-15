@@ -2014,7 +2014,7 @@
         "signAsk": "Sign in with the nickname and phone you registered with",
         "signIn": "Sign in",
         "signingIn": "Checking the camp list…",
-        "guest": "Continue as a guest",
+        "guest": "Continue as a guest/alumni",
         "notFound": "That nickname and phone aren't on the camp list. Try the nickname you registered with.",
         "locked": "Too many tries. Wait a while, then try again.",
         "offline": "No signal. Try again when you have signal, or continue as a guest for now.",
