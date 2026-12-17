@@ -330,7 +330,6 @@ export const CAMP_FALLBACK_ITEMS: CampItem[] = [
   item({ day: 'd3', start: '21:30', kind: 'staff', staffOnly: true, title: b('ประชุมสตาฟ', 'Staff meeting') }),
 
   // ── Day 4 · Sat 19 Dec · Walk Rally, contest, closing ──
-  item({ day: 'd4', start: '04:30', end: '08:15', kind: 'shoot', title: b('ซ่อมแสงเช้าที่ผานกแอ่น', 'Second try at sunrise, Pha Nok Aen'), detail: b('สำหรับคนที่อยากไป ออกเดิน 05:00', 'Optional. Leaves at 05:00'), place: P.nokAen, owner: 'สตาฟกลุ่ม' }),
   item({ day: 'd4', start: '08:00', end: '09:20', kind: 'meal', title: b('ข้าวเช้า', 'Breakfast'), place: P.shop, owner: 'MC' }),
   item({ day: 'd4', start: '09:30', end: '09:40', kind: 'meet', title: b('รวมหน้าบ้าน แยกเข้าฐาน', 'Gather outside, split to stations'), place: P.house, owner: 'กิจกรรมฐาน', staffNote: 'เตรียมฐาน 09:20' }),
   item({ day: 'd4', start: '09:40', end: '11:40', kind: 'activity', title: b('Walk Rally', 'Walk Rally'), detail: b('ฐานกิจกรรมรอบวังกวาง', 'Activity stations around Wang Kwang'), place: P.lodge, owner: 'กิจกรรมฐาน' }),
