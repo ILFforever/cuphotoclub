@@ -24,8 +24,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const maxBytes = competitionMaxBytes(competition)
-  const { blobs } = await blob.list({ prefix: item.key, limit: 1 })
-  const uploaded = blobs.find(entry => entry.pathname === item.key)
+  const uploaded = await headUploadedObject(item.key)
   if (!uploaded) {
     return fail(409, 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่', 'Direct upload did not create the expected R2 object.', false)
   }

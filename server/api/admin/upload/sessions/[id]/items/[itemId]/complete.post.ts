@@ -15,8 +15,7 @@ export default defineEventHandler(async (event) => {
     return { key: item.key, status: item.status, duplicate: item.status === 'exists' }
   }
 
-  const { blobs } = await blob.list({ prefix: item.key, limit: 1 })
-  const uploaded = blobs.find(entry => entry.pathname === item.key)
+  const uploaded = await headUploadedObject(item.key)
   if (!uploaded) {
     item.status = 'failed'
     item.error = 'Direct upload did not create the expected R2 object.'
