@@ -162,11 +162,11 @@ function byline(row: Row) {
 </template>
 
 <style scoped>
-.res { position: relative; height: 100dvh; overflow: hidden; cursor: pointer; user-select: none; }
-.r-meta { font-size: 15px; font-weight: 500; letter-spacing: 0.02em; color: var(--sub); }
+.res { position: relative; height: 100dvh; overflow: hidden; cursor: pointer; user-select: none; background: var(--hero); }
+.r-meta { font-family: var(--label); font-size: 13px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sub); }
 .r-sec { font-size: 19px; line-height: 1.45; color: var(--sec); }
 .acc { color: var(--accent); }
-.ttl { font-family: var(--serif); font-size: 44px; font-weight: 300; line-height: 1.2; }
+.ttl { font-family: var(--serif); font-size: 44px; font-weight: 300; line-height: 1.15; letter-spacing: -0.02em; }
 .ttl--big { font-size: 64px; }
 
 .msg {
@@ -204,13 +204,13 @@ function byline(row: Row) {
   flex-direction: column;
   gap: 10px;
 }
-.place { font-size: 22px; font-weight: 600; color: var(--sec); margin-top: 8px; }
-.place--first { color: var(--accent); font-size: 28px; }
+.place { font-family: var(--label); font-size: 14px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sec); margin-top: 8px; }
+.place--first { color: var(--accent); font-size: 16px; }
 
 /* Places already shown sit under a line, the thanks mascot standing on it. */
 .below { position: relative; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .below__row { font-size: 16px; }
-.below__row b { font-weight: 600; color: var(--ink); }
+.below__row b { font-weight: 500; color: var(--ink); }
 
 .keys { position: absolute; right: 16px; bottom: 10px; font-size: 12px; opacity: 0.6; }
 </style>

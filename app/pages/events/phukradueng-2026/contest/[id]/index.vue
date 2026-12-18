@@ -534,24 +534,31 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 }
 .solo { min-height: 80dvh; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 
-.r-lbl { font-size: 13px; font-weight: 500; line-height: 1.4; letter-spacing: 0.02em; }
-.r-sec { font-size: 14px; line-height: 1.45; color: var(--sec); }
-.r-sub { font-size: 13px; line-height: 1.55; color: var(--sub); }
-.r-meta { font-size: 12px; font-weight: 500; line-height: 1.4; letter-spacing: 0.01em; color: var(--sub); }
-.ttl { font-family: var(--serif); font-size: 32px; font-weight: 300; line-height: 1.25; }
-.sec { font-family: var(--serif); font-size: 22px; font-weight: 300; line-height: 1.3; }
+.r-lbl { font-family: var(--label); font-size: 12px; font-weight: 500; line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sub); }
+.r-sec { font-size: 14px; line-height: 1.6; color: var(--sec); }
+.r-sub { font-size: 13px; line-height: 1.65; color: var(--sub); }
+.r-meta { font-family: var(--label); font-size: 12px; font-weight: 400; line-height: 1.5; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sub); }
+.ttl { font-family: var(--serif); font-size: 32px; font-weight: 300; line-height: 1.12; letter-spacing: -0.02em; }
+.sec { font-family: var(--serif); font-size: 26px; font-weight: 300; line-height: 1.2; letter-spacing: -0.01em; }
+strong, b { font-weight: 500; }
+li::marker { color: var(--fill); }
 
-/* Header: a line along its foot, with the camera mascot standing on it. */
+/* Header: the club's dark band with a pink rule along its foot, full width,
+   the camera mascot standing on the rule. */
 .head {
   position: relative;
-  padding: calc(28px + env(safe-area-inset-top, 0px)) 0 22px;
-  padding-right: 72px;
-  border-bottom: 1px solid var(--line);
+  margin: 0 -18px;
+  padding: calc(30px + env(safe-area-inset-top, 0px)) 90px 22px 18px;
+  background: var(--hero);
+  color: var(--hero-ink);
+  border-bottom: 2px solid var(--fill);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
-.head__phase { color: var(--accent); }
+.head .r-meta { color: var(--hero-sub); }
+.head .r-sec { color: var(--hero-sub); }
+.head__phase { color: var(--hero-accent); }
 .head__lead { margin-top: 2px; }
 
 
@@ -563,8 +570,9 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--line);
+  border-bottom-color: var(--ink);
   border-radius: 0;
-  background: var(--bg);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
@@ -591,7 +599,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   cursor: pointer;
 }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn--line { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn--line { background: transparent; color: var(--ink); border-color: var(--ink); }
 .btn--slim { min-height: 44px; padding: 0 16px; }
 .mini {
   flex: none;
@@ -602,7 +610,8 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   background: transparent;
   color: var(--sec);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
   cursor: pointer;
 }
 .link {
@@ -616,21 +625,23 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.link { text-decoration-color: var(--fill); }
 .link--quiet { color: var(--sub); }
-.match { font-size: 20px; font-weight: 500; }
+.match { font-family: var(--serif); font-size: 24px; font-weight: 400; }
 .match__grp { color: var(--sub); font-weight: 400; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .alert {
   margin: 16px 0 0;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 0;
+  border-left: 2px solid var(--warn-ink);
   background: var(--warn-bg);
   color: var(--warn-ink);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.6;
 }
-.alert--quiet { background: var(--band); color: var(--sec); }
+.alert--quiet { background: var(--band); color: var(--sec); border-left-color: var(--fill); }
 .code { font-family: ui-monospace, monospace; letter-spacing: 0.05em; color: var(--ink); }
 
 .who {
@@ -642,13 +653,15 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   border-bottom: 1px solid var(--line);
 }
 
-/* Categories: a scrolling row of chips, each with its number. */
+/* Categories: tabs like the day tabs on the club's event pages, a pink
+   bar under the one that's open. Scrolls sideways when they don't fit. */
 .cats {
   display: flex;
-  gap: 8px;
+  gap: 20px;
   overflow-x: auto;
   margin: 0 -18px;
-  padding: 14px 18px 4px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
   scrollbar-width: none;
 }
 .cats::-webkit-scrollbar { display: none; }
@@ -656,34 +669,36 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   position: relative;
   flex: none;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
+  align-items: baseline;
+  gap: 6px;
+  min-height: 50px;
+  padding: 16px 0 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
   border-radius: 0;
   background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
+  color: var(--sub);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 300;
   cursor: pointer;
 }
-.cat small { font-size: 12px; color: var(--sub); }
-.cat.is-on { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-ink); }
-.cat.is-on small { color: inherit; opacity: 0.75; }
-.cat__dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0.5; }
-.cat__dot.is-sent { background: var(--accent); border-color: var(--accent); opacity: 1; }
+.cat small { font-family: var(--label); font-size: 11px; font-weight: 500; color: var(--sub); }
+.cat.is-on { border-bottom-color: var(--fill); color: var(--ink); }
+.cat.is-on small { color: var(--fill); }
+.cat__dot { align-self: center; width: 6px; height: 6px; border-radius: 50%; border: 1px solid currentColor; opacity: 0.5; }
+.cat__dot.is-sent { background: var(--fill); border-color: var(--fill); opacity: 1; }
 
 .qhead { padding: 18px 0 6px; display: flex; flex-direction: column; gap: 4px; }
 
 .mine { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
 .mine__item { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.mine__img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; flex: none; background: var(--band); }
+.mine__img { width: 96px; height: 96px; object-fit: cover; border-radius: 0; flex: none; background: var(--band); }
 .mine__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .zone { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
 
 .count { margin: 12px 0 0; font-size: 15px; }
-.count b { font-weight: 600; }
+.count b { font-weight: 500; }
 .jump { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; flex-wrap: wrap; }
 
 .grid {
@@ -700,7 +715,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   display: block;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   overflow: hidden;
   background: var(--band);
   aspect-ratio: 1;
@@ -709,15 +724,17 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 .tile__img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile__num {
   position: absolute;
-  left: 6px;
-  top: 6px;
-  min-width: 34px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(17, 17, 17, 0.78);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
+  left: 0;
+  top: 0;
+  min-width: 38px;
+  padding: 3px 9px;
+  border-radius: 0;
+  background: rgba(12, 12, 10, 0.84);
+  color: #F5F4F0;
+  font-family: var(--label);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   text-align: center;
 }
 .tile.is-voted .tile__view { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -739,8 +756,9 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
 .tile__vote[aria-pressed='true'] { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
 .tile__vote:disabled { opacity: 0.6; }
 
-/* Rules: a band with an 8px top edge, the ok mascot standing on it. */
-.rules { position: relative; margin-top: 64px; border-top: 8px solid var(--band); }
+/* Rules: under a 2px ink rule like the club's stop lists, the ok mascot
+   standing on it. */
+.rules { position: relative; margin-top: 64px; border-top: 2px solid var(--ink); }
 .rules__sum { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; }
 .rules__sum::-webkit-details-marker { display: none; }
 .rules__sum svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform 0.2s; }
@@ -760,7 +778,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
   padding: calc(56px + env(safe-area-inset-top, 0px)) 12px calc(96px + env(safe-area-inset-bottom, 0px));
   color: #F5F4F0;
 }
-.viewer__num { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); left: 18px; font-size: 18px; font-weight: 600; }
+.viewer__num { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); left: 18px; font-family: var(--label); font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; }
 .viewer__close {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top, 0px));
