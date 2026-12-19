@@ -95,6 +95,7 @@ useSeoMeta({
 // the camper picks it from the tabs.
 const live = computed(() => (status.value === 'voting' ? state.value?.live ?? null : null))
 const liveQuestion = computed(() => questions.value.find(q => q.id === live.value?.questionId) ?? null)
+const isLastLive = computed(() => Boolean(liveQuestion.value) && questions.value[questions.value.length - 1]?.id === liveQuestion.value?.id)
 const selectedId = ref<string | null>(null)
 const active = computed(() => status.value === 'voting'
   ? liveQuestion.value
@@ -578,13 +579,19 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
                   </figure>
                 </section>
                 <section class="wait" data-edge="wait">
-                  <p class="r-lbl">{{ t('camp.contest.liveNextK') }}</p>
-                  <p class="wait__body">{{ t('camp.contest.liveNext') }}</p>
+                  <template v-if="isLastLive && live?.stage === 'closed'">
+                    <p class="r-lbl">{{ t('camp.contest.allDoneK') }}</p>
+                    <p class="wait__body">{{ t('camp.contest.allDonePhone') }}</p>
+                  </template>
+                  <template v-else>
+                    <p class="r-lbl">{{ t('camp.contest.liveNextK') }}</p>
+                    <p class="wait__body">{{ t('camp.contest.liveNext') }}</p>
+                  </template>
                 </section>
               </template>
 
               <section v-else-if="live?.stage === 'closed'" class="wait" data-edge="wait">
-                <p class="wait__body">{{ t('camp.contest.liveMissed') }}</p>
+                <p class="wait__body">{{ isLastLive ? t('camp.contest.allDonePhone') : t('camp.contest.liveMissed') }}</p>
               </section>
 
               <p v-else-if="allowedHere <= 0" class="alert alert--quiet">

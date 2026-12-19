@@ -3,7 +3,8 @@
 // one challenge at a time, and every phone follows:
 //   1 show   — the challenge's photos on the screen, phones wait
 //   2 open   — phones show this challenge's photos and take one confirmed vote;
-//              the screen keeps cycling the photos and shows no counts
+//              staff step through the photos by hand; the screen shows how
+//              many have voted so far, never a per-photo tally
 //   3 closed — votes frozen, no winner shown; then the next challenge
 // Admin only (the laptop on the projector is signed in to the club admin).
 //
@@ -11,6 +12,7 @@
 // names. They come out only on the results reveal.
 //
 // Keys: ← → photo · G all photos · Enter next step · F full screen
+import { renderSVG } from 'uqr'
 import type { CampStickerPlacement } from '~~/shared/campStickers'
 
 definePageMeta({ layout: 'camp' })
@@ -59,13 +61,8 @@ const photo = computed(() => {
 const grid = ref(false)
 const autoplay = ref(true)
 
-// The staff contest steps by hand; the campers' contest slides on its own.
-let primed = false
-watch(data, (value) => {
-  if (!value || primed) return
-  primed = true
-  autoplay.value = value.competition.accessMode !== 'open'
-}, { immediate: true })
+// Staff step through the photos by hand (← →); space still starts a slideshow.
+autoplay.value = false
 
 // A new challenge starts from its first photo.
 watch(() => question.value?.id, () => { slide.value = 0; grid.value = false })
@@ -123,11 +120,14 @@ const STAGES: LiveStage[] = ['show', 'open', 'closed']
 const stageIndex = computed(() => STAGES.indexOf(live.value.stage))
 
 const STICKERS: CampStickerPlacement[] = [
-  { id: 'how', name: 'stars', edge: 'how:top', x: 0.75, h: 120, flip: false }
+  { id: 'how', name: 'stars', edge: 'how:top', x: 0.75, h: 120, flip: false },
+  { id: 'done', name: 'thanks', edge: 'done:top', x: 0.5, h: 150, flip: false }
 ]
 
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
 const contestUrl = ref('')
+// A QR code of the contest link, big enough to scan from the back of the room.
+const qrSvg = computed(() => (contestUrl.value ? renderSVG(`https://${contestUrl.value}`, { border: 1 }) : ''))
 
 let slideTimer: ReturnType<typeof setInterval> | undefined
 let pollTimer: ReturnType<typeof setInterval> | undefined
@@ -148,11 +148,7 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => {
   contestUrl.value = `${location.host}${location.pathname.replace(/\/screen\/?$/, '')}`
   window.addEventListener('keydown', onKey)
-  // While a challenge is open for voting the screen always cycles its photos.
-  slideTimer = setInterval(() => {
-    const cycling = autoplay.value || (voting.value && live.value.stage === 'open')
-    if (cycling && !grid.value) slide.value++
-  }, 7000)
+  slideTimer = setInterval(() => { if (autoplay.value && !grid.value) slide.value++ }, 7000)
   pollTimer = setInterval(() => { if (!busy.value) refresh() }, 4000)
 })
 onBeforeUnmount(() => {
@@ -177,11 +173,17 @@ onBeforeUnmount(() => {
             <p class="big__s">{{ t('camp.contest.screenIdle') }}</p>
           </div>
 
+          <!-- The last challenge closed: every challenge is done -->
+          <div v-else-if="voting && live.stage === 'closed' && !nextQuestion" class="big big--done" data-edge="done">
+            <p class="r-meta side__cat">{{ data.competition.title }}</p>
+            <h2 class="big__t">{{ t('camp.contest.allDoneTitle') }}</h2>
+            <p class="big__s">{{ t('camp.contest.allDoneSub') }}</p>
+          </div>
+
           <!-- Step 3: closed, no winner shown -->
           <div v-else-if="voting && live.stage === 'closed'" class="big">
             <p class="r-meta side__cat">{{ t('camp.contest.questionN', { n: qIndex + 1 }) }}</p>
             <h2 class="big__t">{{ t('camp.contest.screenClosedTitle', { q: question?.title }) }}</h2>
-            <p class="big__s">{{ t('camp.contest.screenClosedSub') }}</p>
           </div>
 
           <p v-else-if="!photos.length" class="scr__msg">{{ t('compete.noEntries') }}</p>
@@ -221,12 +223,18 @@ onBeforeUnmount(() => {
           </p>
           <p v-if="voting && question && live.stage === 'show'" class="r-sub">{{ t('camp.contest.screenPhonesWait') }}</p>
 
+          <!-- How many have voted in this challenge, never which photo leads -->
+          <div v-if="voting && question && live.stage !== 'show'" class="voters" data-edge="voters">
+            <b class="voters__n">{{ question.voters }}<span class="voters__of"> / {{ data.attendees }}</span></b>
+            <span class="r-sec">{{ t('camp.contest.votedSoFar') }}</span>
+          </div>
           <p v-if="voting && question && live.stage === 'closed'" class="r-sub">{{ t('camp.contest.screenPhonesNext') }}</p>
 
           <div v-if="!voting || live.stage === 'open'" class="how" data-edge="how">
             <p class="how__k">{{ t('camp.contest.howTitle') }}</p>
             <p class="how__t">{{ voting ? t('camp.contest.howBodyLive') : t('camp.contest.howBody') }}</p>
-            <p class="how__url">{{ contestUrl }}</p>
+            <!-- eslint-disable-next-line vue/no-v-html -- built from our own link by uqr -->
+            <div v-if="qrSvg" class="how__qr" role="img" :aria-label="contestUrl" v-html="qrSvg" />
           </div>
 
           <div v-if="primary" class="ctl">
@@ -362,14 +370,20 @@ onBeforeUnmount(() => {
 }
 .how__k { font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: #E8186E; }
 .how__t { font-size: 16px; line-height: 1.45; margin-top: 4px; }
-.how__url { font-size: 14px; margin-top: 10px; color: #7C7A72; overflow-wrap: anywhere; }
+.how__qr { width: 220px; max-width: 100%; margin-top: 12px; line-height: 0; }
+.how__qr :deep(svg) { width: 100%; height: auto; display: block; }
 .keys { margin-top: 12px; font-size: 12px; }
 
 /* Step-by-step voting */
+.voters { display: flex; align-items: baseline; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.voters__n { font-family: var(--serif); font-size: 60px; font-weight: 300; line-height: 1; color: var(--accent); }
+.voters__of { font-size: 30px; color: var(--sub); }
 .r-sub { font-size: 15px; line-height: 1.5; color: var(--sub); }
 .big { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; max-width: 760px; }
 .big__t { font-family: var(--serif); font-size: 64px; font-weight: 300; line-height: 1.15; }
 .big__s { font-size: 22px; line-height: 1.45; color: var(--sec); }
+.big--done { padding-top: 32px; border-top: 2px solid var(--fill); }
+.big--done .big__t { font-size: 76px; }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
 .steps span { display: flex; flex-direction: column; gap: 8px; font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; color: var(--sub); }
 .steps span::before { content: ''; height: 3px; background: var(--line); }
