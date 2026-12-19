@@ -454,7 +454,6 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
             >
               <small>{{ i + 1 }}</small>
               <span>{{ q.title }}</span>
-              <i v-if="status === 'submissions' && me.role === 'attendee'" class="cat__dot" :class="{ 'is-sent': mineIn(q.id).length }" />
             </button>
           </nav>
 
@@ -833,8 +832,6 @@ li::marker { color: var(--fill); }
 .cat small { font-family: var(--label); font-size: 11px; font-weight: 500; color: var(--sub); }
 .cat.is-on { border-bottom-color: var(--fill); color: var(--ink); }
 .cat.is-on small { color: var(--fill); }
-.cat__dot { align-self: center; width: 6px; height: 6px; border-radius: 50%; border: 1px solid currentColor; opacity: 0.5; }
-.cat__dot.is-sent { background: var(--fill); border-color: var(--fill); opacity: 1; }
 
 .qhead { padding: 18px 0 6px; display: flex; flex-direction: column; gap: 4px; }
 
