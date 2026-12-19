@@ -1,0 +1,309 @@
+#!/usr/bin/env bash
+# CU Photo Club site deploys with no downtime (blue/green on ports 3000 and 3001).
+#
+#   sudo cuphoto-deploy setup      # once: move the running site onto the new layout, no downtime
+#   sudo cuphoto-deploy deploy     # pull, build, start the new version beside the old, check it, switch
+#   sudo cuphoto-deploy rollback   # switch back to the version before, the same way
+#   sudo cuphoto-deploy status     # which version is live, on which port
+#
+# How a deploy works:
+#   1. Build in /srv/cuphotoclub/app as before. The live site no longer runs from there,
+#      so the build can't disturb it.
+#   2. Copy the build to releases/<time>-<commit> and start it on the idle port.
+#   3. Check / and /api/home on that port, then warm the main pages.
+#   4. Point Caddy at the new port (a reload, which drops no requests), wait, stop the old one.
+#   If any check fails, the new one is stopped and the live site is left as it was.
+#
+# The database stays at app/.data/db/sqlite.db (NuxtHub builds that path in), and every
+# version runs with app/ as its working folder, so all versions share one database and KV.
+# New migrations still apply during the build, while the old version is serving, as before.
+#
+# It never touches yw4-relay, the firewall, Cloudflare or DNS.
+set -euo pipefail
+
+# The CUPHOTO_* overrides exist for testing only; sudo clears them in normal use.
+ROOT=${CUPHOTO_ROOT:-/srv/cuphotoclub}
+APP=$ROOT/app
+ENV_FILE=$ROOT/site.env
+DB=$APP/.data/db/sqlite.db
+RELEASES=$ROOT/releases
+SLOTS=$ROOT/slots
+NODE_DIR=${CUPHOTO_NODE_DIR:-/opt/node22}
+SVC_USER=${CUPHOTO_USER:-cuphoto}
+OLD_SERVICE=cuphoto-web
+UNIT_DIR=${CUPHOTO_UNIT_DIR:-/etc/systemd/system}
+CADDYFILE=${CUPHOTO_CADDYFILE:-/etc/caddy/Caddyfile}
+UPSTREAM=${CUPHOTO_UPSTREAM:-/etc/caddy/cuphoto-upstream.caddy}
+FRONT_URL=${CUPHOTO_FRONT_URL:-https://cuphotoclub.com/}
+FRONT_RESOLVE=${CUPHOTO_FRONT_RESOLVE:-cuphotoclub.com:443:127.0.0.1}
+DRAIN_SECONDS=${CUPHOTO_DRAIN:-20}
+KEEP_RELEASES=4
+BRANCH=master
+PORTS=(3000 3001)
+HEALTH_PATHS=(/ /api/home)
+WARM_PATHS=(/ /th /albums /events /events/phukradueng-2026 /th/events/phukradueng-2026 /api/home /api/photogrid)
+export PATH=$NODE_DIR/bin:$PATH
+
+say() { printf '\n== %s\n' "$*"; }
+die() { printf '\n!! %s\n' "$*" >&2; exit 1; }
+as_app() { if [ "$(id -un)" = "$SVC_USER" ]; then "$@"; else sudo -u "$SVC_USER" -H env PATH="$PATH" "$@"; fi; }
+[ "$(id -u)" = 0 ] || [ -n "${CUPHOTO_TEST:-}" ] || die "Run with sudo."
+
+exec 9>"${CUPHOTO_LOCK:-/run/lock/cuphoto-deploy.lock}"
+flock -n 9 || die "Another deploy is running."
+
+unit() { echo "$OLD_SERVICE@$1"; }
+other_port() { [ "$1" = "${PORTS[0]}" ] && echo "${PORTS[1]}" || echo "${PORTS[0]}"; }
+live_port() { grep -oE '127\.0\.0\.1:[0-9]+' "$UPSTREAM" 2>/dev/null | head -1 | cut -d: -f2; }
+port_busy() { ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
+
+healthy() { # port -> 0 when every health path answers 200
+  local p code
+  for p in "${HEALTH_PATHS[@]}"; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://127.0.0.1:$1$p" || true)
+    [ "$code" = 200 ] || { echo "  $p on :$1 -> $code"; return 1; }
+  done
+}
+
+wait_healthy() { # port
+  local i
+  for i in $(seq 1 45); do
+    healthy "$1" >/dev/null 2>&1 && { healthy "$1"; return 0; }
+    sleep 2
+  done
+  healthy "$1"
+}
+
+warm() { # port
+  local p
+  for p in "${WARM_PATHS[@]}"; do
+    curl -s -o /dev/null -w "  $p %{http_code} %{time_total}s\n" --max-time 30 "http://127.0.0.1:$1$p" || true
+  done
+}
+
+front_ok() {
+  local code
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 --resolve "$FRONT_RESOLVE" "$FRONT_URL" || true)
+  echo "  $FRONT_URL through Caddy -> $code"
+  [ "$code" = 200 ]
+}
+
+point_caddy_at() { # port; rewrites the upstream file and reloads Caddy (graceful)
+  local tmp="$UPSTREAM.new"
+  printf '# Written by cuphoto-deploy. The live site port.\nto 127.0.0.1:%s\nlb_try_duration 5s\n' "$1" > "$tmp"
+  chmod 644 "$tmp"; mv -f "$tmp" "$UPSTREAM"
+  caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1 || return 1
+  systemctl reload caddy || return 1
+}
+
+start_slot() { # port release
+  ln -sfn "$2" "$SLOTS/$1"
+  systemctl restart "$(unit "$1")" 9>&-
+}
+
+stop_slot() { systemctl stop "$(unit "$1")" 2>/dev/null || true; systemctl disable --quiet "$(unit "$1")" 2>/dev/null || true; }
+
+go_live() { # release dir; starts it on the idle port and switches traffic to it
+  local rel=$1 live idle
+  live=$(live_port); [ -n "$live" ] || die "Can't read the live port from $UPSTREAM. Run setup first."
+  idle=$(other_port "$live")
+  # A leftover instance on the idle port (a failed run) is stopped first.
+  systemctl stop "$(unit "$idle")" 2>/dev/null || true
+  port_busy "$idle" && die "Port $idle is in use by something else. Live site untouched."
+
+  say "Starting $(basename "$rel") on :$idle (live stays on :$live)"
+  start_slot "$idle" "$rel"
+  if ! wait_healthy "$idle"; then
+    journalctl -u "$(unit "$idle")" -n 60 --no-pager 2>/dev/null || true
+    stop_slot "$idle"
+    die "The new version failed its checks on :$idle and was stopped. Live site untouched on :$live."
+  fi
+  say "Warming the main pages on :$idle"
+  warm "$idle"
+
+  say "Switching Caddy to :$idle"
+  if ! point_caddy_at "$idle" || ! front_ok; then
+    point_caddy_at "$live" || true
+    stop_slot "$idle"
+    die "Caddy didn't take the switch. Put it back on :$live and stopped :$idle."
+  fi
+  systemctl enable --quiet "$(unit "$idle")"
+
+  say "Letting requests on :$live finish (${DRAIN_SECONDS}s), then stopping it"
+  sleep "$DRAIN_SECONDS"
+  stop_slot "$live"
+
+  # current / previous point at releases, for status and rollback.
+  if [ -e "$SLOTS/$live" ]; then ln -sfn "$(readlink -f "$SLOTS/$live")" "$ROOT/previous"; fi
+  ln -sfn "$rel" "$ROOT/current"
+  say "Live: $(basename "$rel") on :$idle"
+}
+
+prune() {
+  local keep_live keep_prev r n=0
+  keep_live=$(readlink -f "$ROOT/current" 2>/dev/null || true)
+  keep_prev=$(readlink -f "$ROOT/previous" 2>/dev/null || true)
+  for r in $(ls -1dt "$RELEASES"/*/ 2>/dev/null); do
+    r=${r%/}; n=$((n+1))
+    [ "$r" = "$keep_live" ] || [ "$r" = "$keep_prev" ] || [ "$n" -le "$KEEP_RELEASES" ] && continue
+    case "$r" in "$RELEASES"/2*) rm -rf -- "$r"; echo "  removed old build $(basename "$r")" ;; esac
+  done
+}
+
+load_env() {
+  [ -f "$ENV_FILE" ] || die "Missing $ENV_FILE."
+  grep -qE '^S3_REGION=' "$ENV_FILE" && die "Remove S3_REGION from site.env: with it set, NuxtHub moves KV into R2 too."
+  set -a; . "$ENV_FILE"; set +a
+  for v in NUXT_SESSION_PASSWORD S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY S3_BUCKET S3_ENDPOINT; do
+    [ -n "${!v:-}" ] || die "$v is empty in site.env."
+  done
+}
+
+copy_build() { # -> echoes the new release dir
+  local sha rel
+  sha=$(git -C "$APP" rev-parse --short HEAD 2>/dev/null || echo nogit)
+  rel="$RELEASES/$(date +%Y%m%d-%H%M%S)-$sha"
+  mkdir -p "$RELEASES"
+  cp -a "$APP/.output" "$rel"
+  chown -R "$SVC_USER:$SVC_USER" "$rel"; chmod -R o-rwx "$rel"
+  [ -f "$rel/server/index.mjs" ] || die "Copied build has no server/index.mjs."
+  echo "$rel"
+}
+
+write_template_unit() {
+  local old="$UNIT_DIR/$OLD_SERVICE.service" tpl="$UNIT_DIR/$OLD_SERVICE@.service" node
+  [ -f "$old" ] || die "Can't find $old to base the new unit on."
+  node=$(sed -nE 's/^ExecStart=([^ ]*node)( .*)?$/\1/p' "$old" | head -1)
+  [ -n "$node" ] || die "Couldn't read the node path from ExecStart in $old."
+  # Same unit as today (keeps your settings), with the port taken from the instance name
+  # and the code taken from that port's slot.
+  awk -v node="$node" -v slots="$SLOTS" '
+    /^Description=/ { print $0 " (port %i)"; next }
+    /^ExecStart=/   { print "ExecStart=" node " " slots "/%i/server/index.mjs"; next }
+    /^Environment=/ { gsub(/=3000$/, "=%i") }
+    { print }' "$old" > "$tpl.new"
+  grep -q '^Environment=.*PORT=%i' "$tpl.new" || die "The old unit has no PORT=3000 line; check $tpl.new by hand."
+  grep -qE '^WorkingDirectory=/srv/cuphotoclub/app$|^WorkingDirectory='"$APP"'$' "$tpl.new" \
+    || die "The old unit's WorkingDirectory isn't $APP; check $tpl.new by hand."
+  mv -f "$tpl.new" "$tpl"
+  systemctl daemon-reload
+}
+
+cmd_setup() {
+  say "Checking the current layout (nothing changes yet)"
+  [ -f "$APP/.output/server/index.mjs" ] || die "No build at $APP/.output."
+  [ -f "$DB" ] || die "No database at $DB."
+  systemctl is-active --quiet "$OLD_SERVICE" || die "$OLD_SERVICE isn't running; setup expects today's single service."
+  [ -f "$UPSTREAM" ] && die "$UPSTREAM already exists; setup looks done. Use status."
+  local n line
+  n=$(grep -cE '^\s*reverse_proxy\s+(127\.0\.0\.1|localhost):3000(\s*\{)?\s*$' "$CADDYFILE" || true)
+  [ "$n" = 1 ] || die "Expected one 'reverse_proxy 127.0.0.1:3000' line in $CADDYFILE, found $n. Nothing changed."
+  port_busy 3001 && die "Port 3001 is already in use. Nothing changed."
+  echo "  OK: build, database, $OLD_SERVICE running on :3000, Caddyfile as expected, :3001 free."
+
+  say "Copying the running build to releases/"
+  mkdir -p "$RELEASES" "$SLOTS"; chown "$SVC_USER:$SVC_USER" "$RELEASES"
+  local rel; rel=$(copy_build); echo "  $(basename "$rel")"
+
+  say "New unit $OLD_SERVICE@.service (from your current one)"
+  write_template_unit
+  grep -E '^(ExecStart|WorkingDirectory|Environment)=' "$UNIT_DIR/$OLD_SERVICE@.service" | sed 's/^/  /'
+
+  say "Starting the same build on :3001 beside the live one"
+  start_slot 3001 "$rel"
+  if ! wait_healthy 3001; then
+    journalctl -u "$(unit 3001)" -n 60 --no-pager 2>/dev/null || true
+    stop_slot 3001
+    die "The copy didn't pass its checks on :3001. Stopped it; the site is untouched."
+  fi
+  warm 3001
+
+  say "Pointing Caddy at :3001"
+  cp -a "$CADDYFILE" "$CADDYFILE.bak-$(date +%Y%m%d-%H%M%S)"
+  printf '# Written by cuphoto-deploy. The live site port.\nto 127.0.0.1:3001\nlb_try_duration 5s\n' > "$UPSTREAM"
+  chmod 644 "$UPSTREAM"
+  local orig; orig=$(mktemp); cp -a "$CADDYFILE" "$orig"
+  awk -v up="$UPSTREAM" '
+    !done && $0 ~ /^[ \t]*reverse_proxy[ \t]+(127\.0\.0\.1|localhost):3000/ {
+      match($0, /^[ \t]*/); ind = substr($0, 1, RLENGTH); done = 1
+      if ($0 ~ /\{[ \t]*$/) { print ind "reverse_proxy {"; print ind "\timport " up }
+      else { print ind "reverse_proxy {"; print ind "\timport " up; print ind "}" }
+      next }
+    { print }' "$orig" > "$CADDYFILE"
+  if ! caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1 \
+     || ! systemctl reload caddy || ! front_ok; then
+    cp -a "$orig" "$CADDYFILE"; rm -f "$UPSTREAM"; systemctl reload caddy || true
+    stop_slot 3001
+    die "Caddy didn't take the new config. Put the old Caddyfile back; the site is untouched."
+  fi
+  rm -f "$orig"
+  systemctl enable --quiet "$(unit 3001)"
+
+  say "Letting requests on :3000 finish (${DRAIN_SECONDS}s), then retiring $OLD_SERVICE"
+  sleep "$DRAIN_SECONDS"
+  systemctl stop "$OLD_SERVICE"
+  systemctl disable --quiet "$OLD_SERVICE" 2>/dev/null || true
+  # Moved aside, not deleted, so nothing can start the old in-place service by mistake.
+  mv "$UNIT_DIR/$OLD_SERVICE.service" "$UNIT_DIR/$OLD_SERVICE.service.old"
+  systemctl daemon-reload
+  ln -sfn "$rel" "$ROOT/current"
+  say "Done. Live on :3001 from releases/$(basename "$rel"). Pushes to master now deploy with no downtime."
+}
+
+cmd_deploy() {
+  [ -f "$UPSTREAM" ] || die "Run 'cuphoto-deploy setup' once first."
+  load_env
+  [ -f "$DB" ] || die "No database at $DB."
+  say "Backing up the database"
+  as_app sqlite3 "$DB" ".backup '$ROOT/sqlite-$(date +%Y%m%d-%H%M%S).bak'"
+
+  say "Updating code"
+  as_app git -C "$APP" fetch --quiet origin "$BRANCH"
+  as_app git -C "$APP" reset --quiet --hard "origin/$BRANCH"
+  as_app git -C "$APP" log -1 --format='%h %s'
+
+  if [ -z "${CUPHOTO_TEST_SKIP_BUILD:-}" ]; then
+    say "Installing packages"
+    (cd "$APP" && as_app env CI=1 pnpm install --frozen-lockfile)
+    (cd "$APP" && as_app pnpm rebuild better-sqlite3)
+    say "Building for Node (applies any new migrations to the database)"
+    (cd "$APP" && as_app bash -c "set -a; . '$ENV_FILE'; set +a; \
+       NODE_ENV=production NITRO_PRESET=node-server NODE_OPTIONS=--max-old-space-size=6144 pnpm build:node")
+  fi
+  [ -f "$APP/.output/server/index.mjs" ] || die "Build output missing."
+  grep -rqF "$S3_ENDPOINT" "$APP/.output/server" \
+    || die "The build isn't using R2 for photos. Check the S3_* lines in site.env."
+
+  say "Copying the build to releases/"
+  local rel; rel=$(copy_build); echo "  $(basename "$rel")"
+  go_live "$rel"
+  prune
+  systemctl is-active --quiet yw4-relay 2>/dev/null && echo "  yw4-relay still active."
+  return 0
+}
+
+cmd_rollback() {
+  local prev; prev=$(readlink -f "$ROOT/previous" 2>/dev/null || true)
+  [ -n "$prev" ] && [ -f "$prev/server/index.mjs" ] || die "No previous version to go back to."
+  go_live "$prev"
+}
+
+cmd_status() {
+  local live; live=$(live_port)
+  echo "Live port:  ${live:-unknown (setup not run?)}"
+  echo "Current:    $(basename "$(readlink -f "$ROOT/current" 2>/dev/null)" 2>/dev/null)"
+  echo "Previous:   $(basename "$(readlink -f "$ROOT/previous" 2>/dev/null)" 2>/dev/null)"
+  for p in "${PORTS[@]}"; do
+    printf '  :%s  %-8s %s\n' "$p" "$(systemctl is-active "$(unit "$p")" 2>/dev/null || true)" \
+      "$(basename "$(readlink -f "$SLOTS/$p" 2>/dev/null)" 2>/dev/null)"
+  done
+  echo "Releases:"; ls -1t "$RELEASES" 2>/dev/null | sed 's/^/  /'
+}
+
+case "${1:-}" in
+  setup) cmd_setup ;;
+  deploy) cmd_deploy ;;
+  rollback) cmd_rollback ;;
+  status) cmd_status ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
+esac
