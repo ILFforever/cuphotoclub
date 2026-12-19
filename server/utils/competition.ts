@@ -283,6 +283,11 @@ export async function castVote(competition: Competition, participant: Competitio
   if (competition.status !== 'voting') {
     throw createError({ statusCode: 403, message: 'ยังไม่เปิดหรือปิดการโหวตแล้ว' })
   }
+  // Step-by-step voting: only the question the room screen has open takes votes.
+  const live = await getCompetitionLive(competition.id)
+  if (live.stage !== 'open' || !live.questionId) {
+    throw createError({ statusCode: 403, message: 'ยังไม่เปิดโหวตโจทย์นี้' })
+  }
   const [entry] = await db
     .select({
       id: schema.competitionEntries.id,
@@ -298,6 +303,9 @@ export async function castVote(competition: Competition, participant: Competitio
   if (!entry) throw createError({ statusCode: 404, message: 'ไม่พบภาพนี้' })
   if (entry.participantId === participant.id) {
     throw createError({ statusCode: 403, message: 'โหวตภาพของตัวเองไม่ได้' })
+  }
+  if (entry.questionId !== live.questionId) {
+    throw createError({ statusCode: 403, message: 'โจทย์นี้ไม่ได้เปิดโหวตอยู่' })
   }
   const question = await requireQuestion(competition, entry.questionId || '')
   const allowance = voteAllowance(competition, question, participant)
@@ -325,6 +333,12 @@ export async function castVote(competition: Competition, participant: Competitio
 export async function removeVote(competition: Competition, participant: CompetitionParticipant, entryId: string) {
   if (competition.status !== 'voting') {
     throw createError({ statusCode: 403, message: 'ยังไม่เปิดหรือปิดการโหวตแล้ว' })
+  }
+  // A vote is confirmed on the phone before it is sent, and step-by-step
+  // voting has no take-backs once the room has started.
+  const live = await getCompetitionLive(competition.id)
+  if (live.questionId) {
+    throw createError({ statusCode: 403, message: 'ยืนยันโหวตแล้ว เปลี่ยนไม่ได้' })
   }
   await db
     .delete(schema.competitionVotes)

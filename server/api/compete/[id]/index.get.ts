@@ -47,7 +47,12 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  // Phones poll this during voting to follow the room screen.
+  const live = competition.status === 'voting' ? await getCompetitionLive(competition.id) : null
+  if (live) setHeader(event, 'Cache-Control', 'private, no-store')
+
   return {
+    live,
     competition: {
       id: competition.id,
       title: competition.title,

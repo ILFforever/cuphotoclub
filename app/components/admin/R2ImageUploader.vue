@@ -47,6 +47,11 @@ const props = withDefaults(defineProps<{
   // lower than MAX_UPLOAD_BYTES, and the client must know: otherwise a phone
   // spends minutes uploading a file that gets refused on arrival.
   maxBytes?: number
+  // Hand picked files to the parent (the picked event) instead of uploading
+  // them, so it can show the photo and ask for a confirm first. The parent
+  // then calls the exposed upload(). The camp contest uses this so picking a
+  // photo never enters it by itself.
+  confirmFirst?: boolean
 }>(), {
   prefix: 'uploads',
   multiple: true,
@@ -61,7 +66,8 @@ const props = withDefaults(defineProps<{
   showCompressControl: true,
   rememberSignatures: true,
   handoffToDock: true,
-  maxBytes: 0
+  maxBytes: 0,
+  confirmFirst: false
 })
 
 // Effective policy: props win, so the admin uploader keeps today's behaviour and
@@ -76,6 +82,7 @@ const compressQuality = computed(() => (props.compressQuality || COMPRESS_QUALIT
 const model = defineModel<string[]>({ default: () => [] })
 const emit = defineEmits<{
   uploaded: [keys: string[]]
+  picked: [files: File[]]
   datesDetected: [range: { start: string, end: string, count: number }]
 }>()
 
@@ -851,7 +858,14 @@ function removeKey(key: string) {
 
 function onPick(e: Event) {
   const input = e.target as HTMLInputElement
-  if (input.files?.length) upload(Array.from(input.files))
+  if (!input.files?.length) return
+  const files = Array.from(input.files)
+  if (props.confirmFirst) {
+    input.value = ''
+    emit('picked', files.filter(isAllowedPhotoFile))
+    return
+  }
+  upload(files)
 }
 
 function onDragOver() {
@@ -861,8 +875,20 @@ function onDragOver() {
 function onDrop(e: DragEvent) {
   dragOver.value = false
   if (uploadActive.value || !canAddMore.value || !e.dataTransfer?.files?.length) return
-  upload(normalizeUploadOrder(Array.from(e.dataTransfer.files)))
+  const files = normalizeUploadOrder(Array.from(e.dataTransfer.files))
+  if (props.confirmFirst) {
+    emit('picked', files.filter(isAllowedPhotoFile))
+    return
+  }
+  upload(files)
 }
+
+// Behind import.meta.client so the server bundle can drop upload() and the
+// heic2any import it reaches (heic2any does not parse in the server build).
+defineExpose({
+  upload: (files: File[]) => (import.meta.client ? upload(files) : Promise.resolve()),
+  chooseFiles
+})
 </script>
 
 <template>

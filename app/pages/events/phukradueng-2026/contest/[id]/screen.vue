@@ -1,13 +1,16 @@
 <script setup lang="ts">
-// The room screen for voting night: each photo big with its number, so the
-// room looks at the projector and votes on phones by number. Admin only (the
-// laptop on the projector is signed in to the club admin).
+// The room screen for voting night. Staff run voting step by step from here,
+// one challenge at a time, and every phone follows:
+//   1 show   — the challenge's photos on the screen, phones wait
+//   2 open   — phones show this challenge's photos and take one confirmed vote;
+//              the screen counts voters but never shows a tally
+//   3 closed — votes frozen, no winner shown; then the next challenge
+// Admin only (the laptop on the projector is signed in to the club admin).
 //
-// The staff and alumni contest (open access) reads photos out one by one with
-// the photographer's name, so there names show and autoplay starts off. The
-// campers' contest (roster) starts the other way round. Either can be flipped.
+// The campers' contest never shows who took a photo here (the server does not
+// even send names); the staff and alumni contest can, with N.
 //
-// Keys: ← → photo · ↑ ↓ category · space autoplay · N names · G all photos · F full screen
+// Keys: ← → photo · G all photos · Enter next step · N names (staff contest) · F full screen
 import type { CampStickerPlacement } from '~~/shared/campStickers'
 
 definePageMeta({ layout: 'camp' })
@@ -16,8 +19,10 @@ const { t } = useI18n()
 const route = useRoute()
 const id = computed(() => String(route.params.id || ''))
 
+type LiveStage = 'show' | 'open' | 'closed'
 interface ScreenState {
   competition: { id: string, title: string, status: string, accessMode: 'roster' | 'open' }
+  live: { questionId: string | null, stage: LiveStage }
   attendees: number
   questions: Array<{ id: string, title: string, voters: number }>
   entries: Array<{ id: string, number: number, questionId: string | null, title: string | null, name: string | null, imageUrl: string }>
@@ -30,8 +35,21 @@ const { data, error, refresh } = await useFetch<ScreenState>(
 
 useSeoMeta({ title: () => data.value?.competition.title || t('camp.contest.title'), robots: 'noindex, nofollow' })
 
-const qIndex = ref(0)
-const question = computed(() => data.value?.questions[qIndex.value] ?? null)
+const voting = computed(() => data.value?.competition.status === 'voting')
+const live = computed(() => data.value?.live ?? { questionId: null, stage: 'show' as LiveStage })
+
+// Outside voting, staff browse with ↑ ↓; during voting the live challenge rules.
+const browseIndex = ref(0)
+const qIndex = computed(() => {
+  const qs = data.value?.questions ?? []
+  if (voting.value) {
+    const i = qs.findIndex(q => q.id === live.value.questionId)
+    return i
+  }
+  return Math.min(browseIndex.value, Math.max(0, qs.length - 1))
+})
+const question = computed(() => (qIndex.value >= 0 ? data.value?.questions[qIndex.value] ?? null : null))
+const nextQuestion = computed(() => (qIndex.value >= 0 ? data.value?.questions[qIndex.value + 1] ?? null : null))
 const photos = computed(() => (data.value?.entries ?? []).filter(e => e.questionId === question.value?.id))
 const slide = ref(0)
 const photo = computed(() => {
@@ -41,8 +59,10 @@ const photo = computed(() => {
 const grid = ref(false)
 const autoplay = ref(true)
 const names = ref(false)
+const canNames = computed(() => data.value?.competition.accessMode === 'open')
 
-// Start each contest the way its room uses it (see the note at the top).
+// The staff contest reads names out and steps by hand; the campers' contest
+// slides on its own with numbers only.
 let primed = false
 watch(data, (value) => {
   if (!value || primed) return
@@ -52,17 +72,64 @@ watch(data, (value) => {
   autoplay.value = !open
 }, { immediate: true })
 
+// A new challenge starts from its first photo.
+watch(() => question.value?.id, () => { slide.value = 0; grid.value = false })
+
 function step(by: number) {
   slide.value += by
   autoplay.value = false
 }
 
-function setQuestion(step: number) {
+function browse(by: number) {
   const n = data.value?.questions.length ?? 0
-  if (!n) return
-  qIndex.value = (qIndex.value + step + n) % n
+  if (!n || voting.value) return
+  browseIndex.value = (qIndex.value + by + n) % n
   slide.value = 0
 }
+
+// ── Step-by-step voting controls ──
+const busy = ref(false)
+const liveError = ref('')
+async function setLive(questionId: string | null, stage: LiveStage) {
+  if (busy.value) return
+  busy.value = true
+  liveError.value = ''
+  try {
+    await $fetch(`/api/admin/competitions/${encodeURIComponent(id.value)}/live`, {
+      method: 'POST',
+      body: { questionId, stage }
+    })
+    await refresh()
+  } catch (err) {
+    liveError.value = (err as { data?: { message?: string } })?.data?.message || 'ทำรายการไม่สำเร็จ ลองอีกครั้ง'
+  } finally {
+    busy.value = false
+  }
+}
+interface Action { label: string, run: () => void, disabled?: boolean }
+const primary = computed<Action | null>(() => {
+  if (!voting.value || !data.value) return null
+  const first = data.value.questions[0]
+  const q = question.value
+  if (!q) return first ? { label: t('camp.contest.screenStart'), run: () => setLive(first.id, 'show') } : null
+  if (live.value.stage === 'show') return { label: t('camp.contest.screenOpen'), run: () => setLive(q.id, 'open') }
+  if (live.value.stage === 'open') return { label: t('camp.contest.screenClose'), run: () => setLive(q.id, 'closed') }
+  const next = nextQuestion.value
+  return next
+    ? { label: t('camp.contest.screenNext'), run: () => setLive(next.id, 'show') }
+    : { label: t('camp.contest.screenDone'), run: () => {}, disabled: true }
+})
+const secondary = computed<Action | null>(() => {
+  const q = question.value
+  if (!voting.value || !q || live.value.stage !== 'closed') return null
+  return { label: t('camp.contest.screenReopen'), run: () => setLive(q.id, 'open') }
+})
+const STAGES: LiveStage[] = ['show', 'open', 'closed']
+const stageIndex = computed(() => STAGES.indexOf(live.value.stage))
+const voterShare = computed(() => {
+  const n = data.value?.attendees ?? 0
+  return n ? Math.min(100, Math.round(((question.value?.voters ?? 0) / n) * 100)) : 0
+})
 
 const STICKERS: CampStickerPlacement[] = [
   { id: 'how', name: 'stars', edge: 'how:top', x: 0.75, h: 120, flip: false }
@@ -74,12 +141,14 @@ const contestUrl = ref('')
 let slideTimer: ReturnType<typeof setInterval> | undefined
 let pollTimer: ReturnType<typeof setInterval> | undefined
 function onKey(event: KeyboardEvent) {
+  if ((event.target as HTMLElement | null)?.closest('button, input, textarea')) return
   if (event.key === 'ArrowRight') step(1)
   else if (event.key === 'ArrowLeft') step(-1)
-  else if (event.key === 'ArrowDown') { setQuestion(1); event.preventDefault() }
-  else if (event.key === 'ArrowUp') { setQuestion(-1); event.preventDefault() }
+  else if (event.key === 'ArrowDown') { browse(1); event.preventDefault() }
+  else if (event.key === 'ArrowUp') { browse(-1); event.preventDefault() }
+  else if (event.key === 'Enter') { if (primary.value && !primary.value.disabled) primary.value.run(); event.preventDefault() }
   else if (event.key === ' ') { autoplay.value = !autoplay.value; event.preventDefault() }
-  else if (event.key.toLowerCase() === 'n') names.value = !names.value
+  else if (event.key.toLowerCase() === 'n') { if (canNames.value) names.value = !names.value }
   else if (event.key.toLowerCase() === 'g') grid.value = !grid.value
   else if (event.key.toLowerCase() === 'f') {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -90,7 +159,7 @@ onMounted(() => {
   contestUrl.value = `${location.host}${location.pathname.replace(/\/screen\/?$/, '')}`
   window.addEventListener('keydown', onKey)
   slideTimer = setInterval(() => { if (autoplay.value && !grid.value) slide.value++ }, 7000)
-  pollTimer = setInterval(() => { refresh() }, 8000)
+  pollTimer = setInterval(() => { if (!busy.value) refresh() }, 4000)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
@@ -107,20 +176,35 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <main class="stage">
-          <p v-if="!photos.length" class="scr__msg">{{ t('compete.noEntries') }}</p>
+          <!-- Voting not started yet -->
+          <div v-if="voting && !question" class="big">
+            <p class="r-meta">{{ data.competition.title }}</p>
+            <h2 class="big__t">{{ t('camp.contest.liveIdleK') }}</h2>
+            <p class="big__s">{{ t('camp.contest.screenIdle') }}</p>
+          </div>
 
-          <ul v-else-if="grid" class="all">
+          <!-- Step 3: closed, no winner shown -->
+          <div v-else-if="voting && live.stage === 'closed'" class="big">
+            <p class="r-meta side__cat">{{ t('camp.contest.questionN', { n: qIndex + 1 }) }}</p>
+            <h2 class="big__t">{{ t('camp.contest.screenClosedTitle', { q: question?.title }) }}</h2>
+            <p class="big__s">{{ t('camp.contest.screenClosedSub', { v: question?.voters ?? 0, n: data.attendees }) }}</p>
+          </div>
+
+          <p v-else-if="!photos.length" class="scr__msg">{{ t('compete.noEntries') }}</p>
+
+          <!-- Step 2 shows every number at once; G does the same any time -->
+          <ul v-else-if="grid || (voting && live.stage === 'open')" class="all">
             <li v-for="p in photos" :key="p.id" class="all__cell">
               <img :src="p.imageUrl" alt="">
               <span class="all__num">{{ pad(p.number) }}</span>
-              <span v-if="names && p.name" class="all__name">{{ p.name }}</span>
+              <span v-if="canNames && names && p.name" class="all__name">{{ p.name }}</span>
             </li>
           </ul>
 
           <figure v-else-if="photo" class="one">
             <img :key="photo.id" class="one__img" data-edge="photo" :src="photo.imageUrl" alt="">
             <span class="one__num">{{ pad(photo.number) }}</span>
-            <figcaption v-if="names && (photo.name || photo.title)" class="one__cap">
+            <figcaption v-if="canNames && names && (photo.name || photo.title)" class="one__cap">
               <b v-if="photo.name" class="one__name">{{ photo.name }}</b>
               <span v-if="photo.title" class="one__title">{{ photo.title }}</span>
             </figcaption>
@@ -129,22 +213,49 @@ onBeforeUnmount(() => {
 
         <aside class="side">
           <p class="r-meta">{{ data.competition.title }}</p>
-          <p class="side__cat r-meta">{{ t('camp.contest.categoryN', { n: qIndex + 1, total: data.questions.length }) }}</p>
-          <h1 class="side__q">{{ question?.title }}</h1>
-          <p class="r-sec">{{ t('camp.contest.photoCount', { n: photos.length }, photos.length) }}<template v-if="photo && !grid"> · {{ t('camp.contest.nowShowing', { n: pad(photo.number) }) }}</template></p>
+          <template v-if="question">
+            <p class="side__cat r-meta">{{ t('camp.contest.questionN', { n: qIndex + 1 }) }}</p>
+            <h1 class="side__q">{{ question.title }}</h1>
+          </template>
 
-          <div class="voters" data-edge="voters">
-            <b class="voters__n">{{ question?.voters ?? 0 }}</b>
-            <span class="r-sec">{{ t('camp.contest.votersOf', { n: data.attendees }) }}</span>
+          <div v-if="voting && question" class="steps">
+            <span v-for="(st, i) in STAGES" :key="st" :class="{ 'is-done': i < stageIndex, 'is-now': i === stageIndex }">
+              {{ t(`camp.contest.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) }}
+            </span>
           </div>
 
-          <div class="how" data-edge="how">
+          <p v-if="question && (!voting || live.stage === 'show')" class="r-sec">
+            {{ t('camp.contest.photoCount', { n: photos.length }, photos.length) }}<template v-if="photo && !grid"> · {{ t('camp.contest.nowShowing', { n: pad(photo.number) }) }}</template>
+          </p>
+          <p v-if="voting && question && live.stage === 'show'" class="r-sub">{{ t('camp.contest.screenPhonesWait') }}</p>
+
+          <template v-if="question && (!voting || live.stage !== 'show')">
+            <div class="voters" data-edge="voters">
+              <b class="voters__n">{{ question.voters }}</b>
+              <span class="r-sec">{{ t('camp.contest.votersOf', { n: data.attendees }) }}</span>
+            </div>
+            <div v-if="voting && live.stage === 'open'" class="meter"><span :style="{ width: `${voterShare}%` }" /></div>
+            <p v-if="voting && live.stage === 'closed'" class="r-sub">{{ t('camp.contest.screenPhonesNext') }}</p>
+          </template>
+
+          <div v-if="!voting || live.stage === 'open'" class="how" data-edge="how">
             <p class="how__k">{{ t('camp.contest.howTitle') }}</p>
-            <p class="how__t">{{ t('camp.contest.howBody') }}</p>
+            <p class="how__t">{{ voting ? t('camp.contest.howBodyLive') : t('camp.contest.howBody') }}</p>
             <p class="how__url">{{ contestUrl }}</p>
           </div>
 
-          <p class="keys r-meta">{{ t('camp.contest.screenKeys') }}<template v-if="autoplay"> · {{ t('camp.contest.autoplayOn') }}</template></p>
+          <div v-if="primary" class="ctl">
+            <p v-if="liveError" class="ctl__err">{{ liveError }}</p>
+            <button class="btn" type="button" :disabled="busy || primary.disabled" @click="primary.run()">{{ primary.label }}</button>
+            <button v-if="secondary" class="btn btn--line" type="button" :disabled="busy" @click="secondary.run()">{{ secondary.label }}</button>
+          </div>
+
+          <p class="keys r-meta">
+            <template v-if="voting">{{ canNames ? t('camp.contest.screenKeysLiveNames') : t('camp.contest.screenKeysLive') }}</template>
+            <template v-else>{{ t('camp.contest.screenKeys') }}</template>
+            <template v-if="voting && live.stage === 'open'"> · {{ t('camp.contest.screenNoTally') }}</template>
+            <template v-else-if="autoplay"> · {{ t('camp.contest.autoplayOn') }}</template>
+          </p>
         </aside>
       </template>
     </CampStickerLayer>
@@ -263,4 +374,39 @@ onBeforeUnmount(() => {
 .how__t { font-size: 16px; line-height: 1.45; margin-top: 4px; }
 .how__url { font-size: 14px; margin-top: 10px; color: #7C7A72; overflow-wrap: anywhere; }
 .keys { margin-top: 12px; font-size: 12px; }
+
+/* Step-by-step voting */
+.r-sub { font-size: 15px; line-height: 1.5; color: var(--sub); }
+.big { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; max-width: 760px; }
+.big__t { font-family: var(--serif); font-size: 64px; font-weight: 300; line-height: 1.15; }
+.big__s { font-size: 22px; line-height: 1.45; color: var(--sec); }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.steps span { display: flex; flex-direction: column; gap: 8px; font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; color: var(--sub); }
+.steps span::before { content: ''; height: 3px; background: var(--line); }
+.steps .is-done { color: var(--hero-ink); }
+.steps .is-done::before { background: var(--hero-ink); }
+.steps .is-now { color: var(--accent); }
+.steps .is-now::before { background: var(--fill); }
+.meter { height: 4px; background: var(--line); }
+.meter span { display: block; height: 4px; background: var(--fill); transition: width 0.4s ease; }
+.ctl { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.how + .ctl { margin-top: 18px; }
+.ctl__err { font-size: 14px; color: var(--accent); }
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--fill);
+  border-radius: 0;
+  background: var(--fill);
+  color: var(--on-fill);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn--line { background: transparent; color: var(--hero-ink); border-color: var(--hero-ink); }
 </style>

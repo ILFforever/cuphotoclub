@@ -20,9 +20,19 @@ export default defineEventHandler(async (event) => {
     .where(eq(schema.competitionEntries.competitionId, competition.id))
 
   const numbers = entryNumbers(rows)
+  // Step-by-step voting: phones see only the question the room screen has
+  // opened, and nothing while the room is still looking at it. Numbers are
+  // counted over every entry first, so they match the screen.
+  let visible = rows
+  if (competition.status === 'voting') {
+    const live = await getCompetitionLive(competition.id)
+    visible = live.questionId && live.stage !== 'show'
+      ? rows.filter(row => row.questionId === live.questionId)
+      : []
+  }
   setHeader(event, 'Cache-Control', 'private, no-store')
   return {
-    entries: voterOrder(rows, participant.id).map(row => ({
+    entries: voterOrder(visible, participant.id).map(row => ({
       id: row.id,
       number: numbers.get(row.id) ?? 0,
       title: row.title,

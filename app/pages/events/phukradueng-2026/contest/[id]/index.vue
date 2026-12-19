@@ -4,8 +4,9 @@
 // club's general look). Not linked from anywhere yet: staff share the link.
 //
 //   not signed in → phone (camper contest, roster) or a name (staff and alumni, open)
-//   submissions   → send a photo per category, change it until the cut-off
-//   voting        → numbered photos, the same numbers as the room screen
+//   submissions   → pick a photo per category, then press send to enter it
+//   voting        → step by step, following the room screen: only the open
+//                   category, one photo picked and confirmed (no take-backs)
 //   closed        → votes frozen, results soon
 //   results       → link to the reveal
 //
@@ -33,7 +34,10 @@ interface Question {
   mine: { entries: number, remainingEntries: number, votesAllowed: number, votesUsed: number } | null
 }
 
+type LiveStage = 'show' | 'open' | 'closed'
+
 interface CompetitionState {
+  live: { questionId: string | null, stage: LiveStage } | null
   competition: {
     id: string
     title: string
@@ -60,6 +64,7 @@ interface EntryItem {
   questionId: string | null
   title: string | null
   mine?: boolean
+  createdAt?: string
   imageUrl: string
 }
 
@@ -86,8 +91,14 @@ useSeoMeta({
   robots: 'noindex, nofollow'
 })
 
+// During voting the room screen decides the one category on show; otherwise
+// the camper picks it from the tabs.
+const live = computed(() => (status.value === 'voting' ? state.value?.live ?? null : null))
+const liveQuestion = computed(() => questions.value.find(q => q.id === live.value?.questionId) ?? null)
 const selectedId = ref<string | null>(null)
-const active = computed(() => questions.value.find(q => q.id === selectedId.value) ?? questions.value[0] ?? null)
+const active = computed(() => status.value === 'voting'
+  ? liveQuestion.value
+  : questions.value.find(q => q.id === selectedId.value) ?? questions.value[0] ?? null)
 
 const errorMessage = ref('')
 function apiMessage(err: unknown, fallback: string) {
@@ -152,6 +163,12 @@ const votedIds = ref<string[]>([])
 watch(me, (value) => { votedIds.value = value?.votedEntryIds ?? [] }, { immediate: true })
 
 const showGallery = computed(() => status.value === 'voting' || status.value === 'closed')
+const sentCount = computed(() => questions.value.filter(q => mineIn(q.id).length).length)
+function sentAt(entry?: EntryItem) {
+  if (!entry?.createdAt) return ''
+  const d = new Date(entry.createdAt)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+}
 const mineIn = (questionId: string) => mine.value.filter(entry => entry.questionId === questionId)
 const mineHere = computed(() => (active.value ? mineIn(active.value.id) : []))
 const remainingHere = computed(() =>
@@ -172,7 +189,6 @@ function votesUsedIn(questionId: string | null) {
   return votedIds.value.filter(entryId => inQuestion.has(entryId)).length
 }
 const allowedHere = computed(() => allowanceFor(active.value?.id ?? null))
-const canVote = computed(() => status.value === 'voting' && allowedHere.value > 0)
 const leftHere = computed(() => Math.max(0, allowedHere.value - votesUsedIn(active.value?.id ?? null)))
 
 async function loadMine() {
@@ -198,7 +214,44 @@ onMounted(() => {
   }, { immediate: true })
 })
 
+// Follow the room screen: poll while voting, reload the photos whenever the
+// screen opens or moves to another category.
+const liveKey = computed(() => (live.value ? `${live.value.questionId ?? ''}:${live.value.stage}` : ''))
+watch(liveKey, (next, prev) => {
+  if (next === prev) return
+  picked.value = null
+  loadGallery()
+})
+let livePoll: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  livePoll = setInterval(() => {
+    if (status.value === 'voting' && !document.hidden) refresh()
+  }, 4000)
+})
+onBeforeUnmount(() => clearInterval(livePoll))
+
+// ── Send: picking a photo only stages it; the camper presses send ──
 const uploadedKeys = ref<string[]>([])
+const uploader = ref<{ upload: (files: File[]) => Promise<unknown>, chooseFiles: () => void } | null>(null)
+const staged = ref<{ file: File, url: string } | null>(null)
+function clearStaged() {
+  if (staged.value) URL.revokeObjectURL(staged.value.url)
+  staged.value = null
+}
+function onPicked(files: File[]) {
+  const file = files[0]
+  clearStaged()
+  if (file) staged.value = { file, url: URL.createObjectURL(file) }
+}
+function sendStaged() {
+  const file = staged.value?.file
+  if (!file || !uploader.value) return
+  clearStaged()
+  uploader.value.upload([file])
+}
+watch(() => active.value?.id, clearStaged)
+onBeforeUnmount(clearStaged)
+
 async function onUploaded() {
   uploadedKeys.value = []
   await refresh()
@@ -227,24 +280,30 @@ async function removeEntry(entry: EntryItem) {
 }
 
 // ── Voting ──
+// One category at a time (see live). A tap picks a photo, the bar at the
+// bottom confirms it, and a confirmed vote is final.
 const busy = ref<string | null>(null)
-async function toggleVote(entry: EntryItem) {
-  if (!canVote.value || entry.mine || busy.value) return
-  const voted = votedIds.value.includes(entry.id)
-  const allowance = allowanceFor(entry.questionId)
-  if (!voted && votesUsedIn(entry.questionId) >= allowance) {
-    errorMessage.value = t('camp.contest.noVotesLeft', { n: allowance }, allowance)
-    return
-  }
+const picked = ref<EntryItem | null>(null)
+const votedHere = computed(() =>
+  galleryHere.value.find(entry => votedIds.value.includes(entry.id)) ?? null)
+const canVoteHere = computed(() =>
+  live.value?.stage === 'open' && allowedHere.value > 0 && leftHere.value > 0)
+function pick(entry: EntryItem) {
+  if (!canVoteHere.value || entry.mine) return
+  picked.value = picked.value?.id === entry.id ? null : entry
+}
+async function confirmVote() {
+  const entry = picked.value
+  if (!entry || !canVoteHere.value || busy.value) return
   busy.value = entry.id
   errorMessage.value = ''
   try {
-    const res = voted
-      ? await $fetch<{ votedEntryIds: string[] }>(`${api.value}/votes/${encodeURIComponent(entry.id)}`, { method: 'DELETE' })
-      : await $fetch<{ votedEntryIds: string[] }>(`${api.value}/votes`, { method: 'POST', body: { entryId: entry.id } })
+    const res = await $fetch<{ votedEntryIds: string[] }>(`${api.value}/votes`, { method: 'POST', body: { entryId: entry.id } })
     votedIds.value = res.votedEntryIds
+    picked.value = null
   } catch (err) {
     errorMessage.value = apiMessage(err, t('compete.voteFailed'))
+    await refresh()
   } finally {
     busy.value = null
   }
@@ -277,7 +336,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 // Where the mascots stand until an admin arranges them (Arrange stickers).
 const STICKERS: CampStickerPlacement[] = [
   { id: 'head', name: 'camera', edge: 'head:bottom', x: 0.92, h: 64, flip: false },
-  { id: 'rules', name: 'ok', edge: 'rules:top', x: 0.9, h: 52, flip: false }
+  { id: 'rules', name: 'ok', edge: 'rules:top', x: 0.9, h: 52, flip: false },
+  { id: 'wait', name: 'peek', edge: 'wait:top', x: 0.82, h: 58, flip: false }
 ]
 
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
@@ -382,7 +442,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
           </div>
 
           <!-- Categories -->
-          <nav v-if="questions.length > 1" class="cats" :aria-label="t('camp.contest.categories')">
+          <nav v-if="questions.length > 1 && status !== 'voting'" class="cats" :aria-label="t('camp.contest.categories')">
             <button
               v-for="(q, i) in questions"
               :key="q.id"
@@ -398,7 +458,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
             </button>
           </nav>
 
-          <div v-if="active" class="qhead">
+          <div v-if="active && status !== 'voting'" class="qhead">
             <h2 class="sec">{{ active.title }}</h2>
             <p v-if="active.description" class="r-sec">{{ active.description }}</p>
           </div>
@@ -406,84 +466,177 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
           <!-- Submissions -->
           <template v-if="status === 'submissions'">
             <template v-if="me.role === 'attendee' && active">
-              <ul v-if="mineHere.length" class="mine">
-                <li v-for="entry in mineHere" :key="entry.id" class="mine__item">
-                  <img class="mine__img" :src="entry.imageUrl" alt="" loading="lazy">
-                  <div class="mine__body">
-                    <p class="r-meta">{{ t('camp.contest.sent') }}</p>
-                    <input
-                      v-model="entry.title"
-                      class="input input--slim"
-                      type="text"
-                      maxlength="120"
-                      :placeholder="t('compete.titlePlaceholder')"
-                      :aria-label="t('compete.titlePlaceholder')"
-                      @change="saveTitle(entry)"
-                    >
-                    <button class="mini" type="button" @click="removeEntry(entry)">{{ t('camp.contest.remove') }}</button>
-                  </div>
-                </li>
-              </ul>
+              <!-- Sent: say so plainly, with the time -->
+              <section v-if="mineHere.length" class="sent">
+                <p class="badge badge--ok"><svg class="badge__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>{{ t('camp.contest.sentBadge') }}</p>
+                <h3 class="sec sent__ttl">{{ t('camp.contest.sentTitle', { q: active.title }) }}</h3>
+                <p v-if="sentAt(mineHere[mineHere.length - 1])" class="r-meta">{{ t('camp.contest.sentAt', { time: sentAt(mineHere[mineHere.length - 1]) }) }}</p>
+                <ul class="mine">
+                  <li v-for="entry in mineHere" :key="entry.id" class="mine__item">
+                    <img class="mine__img" :src="entry.imageUrl" alt="" loading="lazy">
+                    <div class="mine__body">
+                      <input
+                        v-model="entry.title"
+                        class="input input--slim"
+                        type="text"
+                        maxlength="120"
+                        :placeholder="t('compete.titlePlaceholder')"
+                        :aria-label="t('compete.titlePlaceholder')"
+                        @change="saveTitle(entry)"
+                      >
+                      <button class="mini" type="button" @click="removeEntry(entry)">{{ t('camp.contest.remove') }}</button>
+                    </div>
+                  </li>
+                </ul>
+              </section>
 
               <div v-if="remainingHere > 0" class="zone">
-                <p class="r-lbl">{{ mineHere.length ? t('camp.contest.addAnother') : t('camp.contest.sendOne') }}</p>
-                <AdminR2ImageUploader
-                  :key="active.id"
-                  v-model="uploadedKeys"
-                  :endpoint-base="`${api}/questions/${encodeURIComponent(active.id)}/sessions`"
-                  :remember-signatures="false"
-                  :handoff-to-dock="false"
-                  :show-compress-control="false"
-                  :max-bytes="comp.maxBytesPerPhoto"
-                  :show-previews="false"
-                  :max-files="remainingHere"
-                  @uploaded="onUploaded"
-                />
-                <p class="r-sub">{{ t('camp.contest.resizeNote') }}</p>
+                <!-- Picked but not sent: nothing is entered until send is pressed -->
+                <div v-if="staged" class="stage">
+                  <div class="stage__top">
+                    <p class="r-lbl">{{ t('camp.contest.pickedLabel') }}</p>
+                    <span class="badge">{{ t('camp.contest.notSent') }}</span>
+                  </div>
+                  <img class="stage__img" :src="staged.url" alt="">
+                  <button class="btn" type="button" @click="sendStaged">{{ t('camp.contest.sendThis') }}</button>
+                  <button class="btn btn--line" type="button" @click="uploader?.chooseFiles()">{{ t('camp.contest.pickOther') }}</button>
+                  <p class="r-sub">{{ t('camp.contest.sendNote') }}</p>
+                </div>
+                <div v-show="!staged" class="zone__pick">
+                  <p class="r-lbl">{{ mineHere.length ? t('camp.contest.addAnother') : t('camp.contest.sendOne') }}</p>
+                  <AdminR2ImageUploader
+                    ref="uploader"
+                    :key="active.id"
+                    v-model="uploadedKeys"
+                    :endpoint-base="`${api}/questions/${encodeURIComponent(active.id)}/sessions`"
+                    :remember-signatures="false"
+                    :handoff-to-dock="false"
+                    :show-compress-control="false"
+                    :max-bytes="comp.maxBytesPerPhoto"
+                    :show-previews="false"
+                    :max-files="remainingHere"
+                    :multiple="false"
+                    confirm-first
+                    @picked="onPicked"
+                    @uploaded="onUploaded"
+                  />
+                  <p class="r-sub">{{ t('camp.contest.resizeNote') }}</p>
+                </div>
               </div>
-              <p v-else class="alert alert--quiet">{{ t('camp.contest.limitReached') }}</p>
+              <p v-else-if="!mineHere.length" class="alert alert--quiet">{{ t('camp.contest.limitReached') }}</p>
+
+              <!-- Every category at a glance -->
+              <section v-if="questions.length > 1" class="tally">
+                <p class="r-lbl tally__k">{{ t('camp.contest.sentOf', { n: sentCount, total: questions.length }) }}</p>
+                <button
+                  v-for="(q, i) in questions"
+                  :key="q.id"
+                  type="button"
+                  class="tally__row"
+                  @click="selectedId = q.id"
+                >
+                  <span><small>{{ i + 1 }}</small>{{ q.title }}</span>
+                  <span :class="mineIn(q.id).length ? 'tally__yes' : 'tally__no'">{{ mineIn(q.id).length ? t('camp.contest.sentShort') : t('camp.contest.notSent') }}</span>
+                </button>
+              </section>
             </template>
             <p v-else class="alert alert--quiet">{{ t('compete.judgeWait') }}</p>
           </template>
 
-          <!-- Voting / closed -->
-          <template v-else-if="showGallery">
-            <p v-if="status === 'closed'" class="alert alert--quiet">{{ t('compete.closedNotice') }}</p>
-            <template v-else-if="canVote">
-              <p class="count"><b>{{ t('camp.contest.votesLeft', { left: leftHere, max: allowedHere }) }}</b> <span class="r-sub">· {{ t('camp.contest.voteHint') }}</span></p>
-              <form class="jump" @submit.prevent="jump">
-                <label class="r-lbl" for="jump-n">{{ t('camp.contest.jumpLabel') }}</label>
-                <input id="jump-n" v-model="jumpInput" class="input input--num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" :placeholder="t('camp.contest.jumpPlaceholder')">
-                <button class="btn btn--line btn--slim" type="submit" :disabled="!jumpInput">{{ t('camp.contest.jumpGo') }}</button>
-              </form>
-            </template>
-            <p v-else class="alert alert--quiet">
-              {{ comp.scoring === 'judges' && me.role === 'attendee' ? t('compete.cannotVoteJudges') : t('compete.cannotVote') }}
-            </p>
+          <!-- Voting: one category at a time, following the room screen -->
+          <template v-else-if="status === 'voting'">
+            <section v-if="!active" class="wait" data-edge="wait">
+              <p class="r-lbl">{{ t('camp.contest.liveIdleK') }}</p>
+              <p class="wait__body">{{ t('camp.contest.liveIdle') }}</p>
+            </section>
+            <template v-else>
+              <div class="qhead">
+                <p class="r-lbl qhead__k">{{ t(`camp.contest.liveStage.${live?.stage ?? 'show'}`, { n: questions.findIndex(q => q.id === active?.id) + 1 }) }}</p>
+                <h2 class="sec">{{ active.title }}</h2>
+              </div>
 
+              <section v-if="live?.stage === 'show'" class="wait" data-edge="wait">
+                <p class="wait__body">{{ t('camp.contest.liveShow') }}</p>
+              </section>
+
+              <template v-else-if="votedHere">
+                <section class="sent">
+                  <p class="badge badge--ok"><svg class="badge__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>{{ t('camp.contest.votedBadge') }}</p>
+                  <h3 class="sec sent__ttl">{{ t('camp.contest.photoNumber', { n: pad(votedHere.number) }) }}</h3>
+                  <figure class="done__fig">
+                    <img class="done__img" :src="votedHere.imageUrl" alt="">
+                    <span class="tile__num done__num">{{ pad(votedHere.number) }}</span>
+                  </figure>
+                </section>
+                <section class="wait" data-edge="wait">
+                  <p class="r-lbl">{{ t('camp.contest.liveNextK') }}</p>
+                  <p class="wait__body">{{ t('camp.contest.liveNext') }}</p>
+                </section>
+              </template>
+
+              <section v-else-if="live?.stage === 'closed'" class="wait" data-edge="wait">
+                <p class="wait__body">{{ t('camp.contest.liveMissed') }}</p>
+              </section>
+
+              <p v-else-if="allowedHere <= 0" class="alert alert--quiet">
+                {{ comp.scoring === 'judges' && me.role === 'attendee' ? t('compete.cannotVoteJudges') : t('compete.cannotVote') }}
+              </p>
+
+              <template v-else>
+                <p class="r-sub">{{ t('camp.contest.pickHint') }}</p>
+                <form class="jump" @submit.prevent="jump">
+                  <label class="r-lbl" for="jump-n">{{ t('camp.contest.jumpLabel') }}</label>
+                  <input id="jump-n" v-model="jumpInput" class="input input--num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" :placeholder="t('camp.contest.jumpPlaceholder')">
+                  <button class="btn btn--line btn--slim" type="submit" :disabled="!jumpInput">{{ t('camp.contest.jumpGo') }}</button>
+                </form>
+                <p v-if="!galleryHere.length" class="alert alert--quiet">{{ t('compete.noEntries') }}</p>
+                <ul v-else class="grid grid--pick" data-edge="photos">
+                  <li
+                    v-for="entry in galleryHere"
+                    :key="entry.id"
+                    class="tile"
+                    :class="{ 'is-voted': picked?.id === entry.id, 'is-mine': entry.mine, 'is-flash': flashId === entry.id }"
+                  >
+                    <button
+                      class="tile__view"
+                      type="button"
+                      :aria-pressed="picked?.id === entry.id"
+                      :aria-label="t('camp.contest.pickNumber', { n: pad(entry.number) })"
+                      @click="entry.mine ? (viewer = entry) : pick(entry)"
+                    >
+                      <img class="tile__img" :src="entry.imageUrl" alt="" loading="lazy">
+                      <span class="tile__num">{{ pad(entry.number) }}</span>
+                    </button>
+                    <button class="tile__zoom" type="button" :aria-label="t('camp.contest.viewNumber', { n: pad(entry.number) })" @click="viewer = entry">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+                    </button>
+                    <p class="tile__foot r-meta" :class="{ 'is-on': picked?.id === entry.id }">
+                      {{ entry.mine ? t('camp.contest.yoursShort') : picked?.id === entry.id ? t('camp.contest.pickedShort') : '' }}
+                    </p>
+                  </li>
+                </ul>
+                <div class="pickbar">
+                  <button class="btn" type="button" :disabled="!picked || Boolean(busy)" @click="confirmVote">
+                    {{ picked ? t('camp.contest.confirmVote', { n: pad(picked.number) }) : t('camp.contest.pickFirst') }}
+                  </button>
+                  <p class="r-sub pickbar__note">{{ t('camp.contest.finalNote') }}</p>
+                </div>
+              </template>
+            </template>
+            <p class="r-sub live__note">{{ t('camp.contest.liveAuto') }}</p>
+          </template>
+
+          <!-- Closed: the photos, votes frozen -->
+          <template v-else-if="status === 'closed'">
+            <p class="alert alert--quiet">{{ t('compete.closedNotice') }}</p>
             <p v-if="!galleryHere.length" class="alert alert--quiet">{{ t('compete.noEntries') }}</p>
             <ul v-else class="grid" data-edge="photos">
-              <li
-                v-for="entry in galleryHere"
-                :key="entry.id"
-                class="tile"
-                :class="{ 'is-voted': votedIds.includes(entry.id), 'is-mine': entry.mine, 'is-flash': flashId === entry.id }"
-              >
+              <li v-for="entry in galleryHere" :key="entry.id" class="tile" :class="{ 'is-voted': votedIds.includes(entry.id), 'is-mine': entry.mine }">
                 <button class="tile__view" type="button" :aria-label="t('camp.contest.viewNumber', { n: pad(entry.number) })" @click="viewer = entry">
                   <img class="tile__img" :src="entry.imageUrl" alt="" loading="lazy">
                   <span class="tile__num">{{ pad(entry.number) }}</span>
                 </button>
                 <p v-if="entry.mine" class="tile__foot r-meta">{{ t('camp.contest.yours') }}</p>
-                <button
-                  v-else-if="canVote"
-                  class="tile__vote"
-                  type="button"
-                  :aria-pressed="votedIds.includes(entry.id)"
-                  :disabled="busy === entry.id"
-                  @click="toggleVote(entry)"
-                >
-                  {{ votedIds.includes(entry.id) ? t('camp.contest.voted') : t('compete.vote') }}
-                </button>
               </li>
             </ul>
           </template>
@@ -511,15 +664,9 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
       <button class="viewer__close" type="button" :aria-label="t('compete.close')" @click="viewer = null">✕</button>
       <img class="viewer__img" :src="viewer.imageUrl" alt="" @click.stop>
       <p v-if="viewer.title" class="viewer__title">{{ viewer.title }}</p>
-      <div v-if="canVote && !viewer.mine" class="viewer__bar" @click.stop>
-        <button
-          class="btn viewer__vote"
-          type="button"
-          :aria-pressed="votedIds.includes(viewer.id)"
-          :disabled="busy === viewer.id"
-          @click="toggleVote(viewer)"
-        >
-          {{ votedIds.includes(viewer.id) ? t('camp.contest.voted') : t('camp.contest.voteFor', { n: pad(viewer.number) }) }}
+      <div v-if="canVoteHere && !viewer.mine" class="viewer__bar" @click.stop>
+        <button class="btn viewer__vote" type="button" @click="picked = viewer; viewer = null">
+          {{ t('camp.contest.pickThis', { n: pad(viewer.number) }) }}
         </button>
       </div>
     </div>
@@ -758,6 +905,110 @@ li::marker { color: var(--fill); }
 
 /* Rules: under a 2px ink rule like the club's stop lists, the ok mascot
    standing on it. */
+/* Sent / voted confirmation */
+.sent { margin-top: 18px; padding-top: 16px; border-top: 2px solid var(--ink); display: flex; flex-direction: column; gap: 6px; }
+.sent__ttl { margin-top: 4px; }
+.badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--fill);
+  color: var(--accent);
+  font-family: var(--label);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.badge--ok { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.badge__ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Picked, not sent */
+.stage { display: flex; flex-direction: column; gap: 10px; }
+.stage__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stage__img { width: 100%; max-height: 60vh; object-fit: contain; background: var(--band); display: block; }
+.zone__pick { display: flex; flex-direction: column; gap: 10px; }
+
+/* Every category at a glance */
+.tally { margin-top: 28px; }
+.tally__k { padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
+.tally__row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.tally__row small { font-family: var(--label); font-size: 12px; font-weight: 500; color: var(--sub); margin-right: 10px; }
+.tally__yes, .tally__no { font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; }
+.tally__yes { color: var(--ink); }
+.tally__no { color: var(--accent); }
+
+/* Step-by-step voting */
+.qhead__k { color: var(--accent); }
+.wait {
+  position: relative;
+  margin-top: 64px;
+  padding: 20px 18px 22px;
+  background: var(--band);
+  border-top: 2px solid var(--fill);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wait__body { margin: 0; font-size: 16px; line-height: 1.6; color: var(--sec); }
+.done__fig { position: relative; margin: 8px 0 0; }
+.done__img { width: 100%; max-height: 40vh; object-fit: cover; display: block; background: var(--band); }
+.done__num { background: var(--fill); }
+.tile { position: relative; }
+.grid--pick .tile__view { cursor: pointer; }
+.tile__zoom {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(12, 12, 10, 0.6);
+  color: #F5F4F0;
+  cursor: zoom-in;
+}
+.tile__zoom svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+.grid--pick .tile__foot { min-height: 28px; }
+.tile__foot.is-on { color: var(--accent); }
+.pickbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 18px -18px 0;
+  padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--hero);
+  border-top: 2px solid var(--fill);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pickbar__note { margin: 0; text-align: center; color: var(--hero-sub); }
+.live__note { margin-top: 16px; }
+
 .rules { position: relative; margin-top: 64px; border-top: 2px solid var(--ink); }
 .rules__sum { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; }
 .rules__sum::-webkit-details-marker { display: none; }

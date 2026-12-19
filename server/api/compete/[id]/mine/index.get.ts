@@ -22,6 +22,7 @@ export default defineEventHandler(async (event) => {
       id: row.id,
       title: row.title,
       questionId: row.questionId,
+      createdAt: row.createdAt,
       imageUrl: `/api/compete/${competition.id}/entries/${row.id}/image`
     }))
   }
