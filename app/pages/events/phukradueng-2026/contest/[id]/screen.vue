@@ -252,6 +252,9 @@ onBeforeUnmount(() => {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
+  /* One row exactly the screen's height: a tall photo used to grow the row,
+     which pushed the side panel's buttons below the screen. */
+  grid-template-rows: minmax(0, 100dvh);
   overflow: hidden;
   background: var(--hero);
 }
@@ -259,9 +262,11 @@ onBeforeUnmount(() => {
 .r-meta { font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sub); }
 .r-sec { font-size: 17px; line-height: 1.45; color: var(--sec); }
 
-.stage { position: relative; display: flex; align-items: center; justify-content: center; padding: 28px; min-width: 0; }
+.stage { position: relative; display: flex; align-items: center; justify-content: center; padding: 28px; min-width: 0; min-height: 0; overflow: hidden; }
 .one { position: relative; margin: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-.one__img { max-width: 100%; max-height: 100%; object-fit: contain; animation: fade 0.6s ease; }
+/* Out of the flow and contain-fit: a tall portrait can't grow the row and get
+   clipped, and every photo keeps its own shape, uncropped and unstretched. */
+.one__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: fade 0.6s ease; }
 @keyframes fade { from { opacity: 0; } }
 .one__num {
   position: absolute;
@@ -305,7 +310,7 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 .all__cell { position: relative; aspect-ratio: 1; border-radius: 0; overflow: hidden; background: var(--band); }
-.all__cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.all__cell img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .all__num {
   position: absolute;
   left: 6px;
@@ -334,6 +339,8 @@ onBeforeUnmount(() => {
 }
 
 .side {
+  min-height: 0;
+  overflow-y: auto;
   border-left: 1px solid var(--line);
   padding: 36px 28px 24px;
   display: flex;
