@@ -2311,7 +2311,7 @@
       "stageClosed": "3 Closed",
       "screenIdle": "Start when the room is ready. Phones wait until voting opens.",
       "screenClosedTitle": "Voting on {q} is closed",
-      "screenClosedSub": "{v} of {n} voted · results at the end",
+      "screenClosedSub": "Results come at the end",
       "screenNoTally": "No per-photo counts shown",
       "screenPhonesWait": "Phones show: watch the screen",
       "screenPhonesNext": "No winner shown. Phones wait for the next challenge",

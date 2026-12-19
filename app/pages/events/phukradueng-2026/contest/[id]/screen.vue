@@ -3,7 +3,7 @@
 // one challenge at a time, and every phone follows:
 //   1 show   — the challenge's photos on the screen, phones wait
 //   2 open   — phones show this challenge's photos and take one confirmed vote;
-//              the screen counts voters but never shows a tally
+//              the screen keeps cycling the photos and shows no counts
 //   3 closed — votes frozen, no winner shown; then the next challenge
 // Admin only (the laptop on the projector is signed in to the club admin).
 //
@@ -121,10 +121,6 @@ const secondary = computed<Action | null>(() => {
 })
 const STAGES: LiveStage[] = ['show', 'open', 'closed']
 const stageIndex = computed(() => STAGES.indexOf(live.value.stage))
-const voterShare = computed(() => {
-  const n = data.value?.attendees ?? 0
-  return n ? Math.min(100, Math.round(((question.value?.voters ?? 0) / n) * 100)) : 0
-})
 
 const STICKERS: CampStickerPlacement[] = [
   { id: 'how', name: 'stars', edge: 'how:top', x: 0.75, h: 120, flip: false }
@@ -152,7 +148,11 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => {
   contestUrl.value = `${location.host}${location.pathname.replace(/\/screen\/?$/, '')}`
   window.addEventListener('keydown', onKey)
-  slideTimer = setInterval(() => { if (autoplay.value && !grid.value) slide.value++ }, 7000)
+  // While a challenge is open for voting the screen always cycles its photos.
+  slideTimer = setInterval(() => {
+    const cycling = autoplay.value || (voting.value && live.value.stage === 'open')
+    if (cycling && !grid.value) slide.value++
+  }, 7000)
   pollTimer = setInterval(() => { if (!busy.value) refresh() }, 4000)
 })
 onBeforeUnmount(() => {
@@ -181,13 +181,13 @@ onBeforeUnmount(() => {
           <div v-else-if="voting && live.stage === 'closed'" class="big">
             <p class="r-meta side__cat">{{ t('camp.contest.questionN', { n: qIndex + 1 }) }}</p>
             <h2 class="big__t">{{ t('camp.contest.screenClosedTitle', { q: question?.title }) }}</h2>
-            <p class="big__s">{{ t('camp.contest.screenClosedSub', { v: question?.voters ?? 0, n: data.attendees }) }}</p>
+            <p class="big__s">{{ t('camp.contest.screenClosedSub') }}</p>
           </div>
 
           <p v-else-if="!photos.length" class="scr__msg">{{ t('compete.noEntries') }}</p>
 
-          <!-- Step 2 shows every number at once; G does the same any time -->
-          <ul v-else-if="grid || (voting && live.stage === 'open')" class="all">
+          <!-- G shows every number at once -->
+          <ul v-else-if="grid" class="all">
             <li v-for="p in photos" :key="p.id" class="all__cell">
               <img :src="p.imageUrl" alt="">
               <span class="all__num">{{ pad(p.number) }}</span>
@@ -216,19 +216,12 @@ onBeforeUnmount(() => {
             </span>
           </div>
 
-          <p v-if="question && (!voting || live.stage === 'show')" class="r-sec">
+          <p v-if="question && (!voting || live.stage !== 'closed')" class="r-sec">
             {{ t('camp.contest.photoCount', { n: photos.length }, photos.length) }}<template v-if="photo && !grid"> · {{ t('camp.contest.nowShowing', { n: pad(photo.number) }) }}</template>
           </p>
           <p v-if="voting && question && live.stage === 'show'" class="r-sub">{{ t('camp.contest.screenPhonesWait') }}</p>
 
-          <template v-if="question && (!voting || live.stage !== 'show')">
-            <div class="voters" data-edge="voters">
-              <b class="voters__n">{{ question.voters }}</b>
-              <span class="r-sec">{{ t('camp.contest.votersOf', { n: data.attendees }) }}</span>
-            </div>
-            <div v-if="voting && live.stage === 'open'" class="meter"><span :style="{ width: `${voterShare}%` }" /></div>
-            <p v-if="voting && live.stage === 'closed'" class="r-sub">{{ t('camp.contest.screenPhonesNext') }}</p>
-          </template>
+          <p v-if="voting && question && live.stage === 'closed'" class="r-sub">{{ t('camp.contest.screenPhonesNext') }}</p>
 
           <div v-if="!voting || live.stage === 'open'" class="how" data-edge="how">
             <p class="how__k">{{ t('camp.contest.howTitle') }}</p>
@@ -349,8 +342,6 @@ onBeforeUnmount(() => {
 }
 .side__cat { color: var(--accent); margin-top: 18px; }
 .side__q { font-family: var(--serif); font-size: 38px; font-weight: 300; line-height: 1.2; }
-.voters { display: flex; align-items: baseline; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
-.voters__n { font-family: var(--serif); font-size: 60px; font-weight: 300; line-height: 1; color: var(--accent); }
 
 /* The white card on the dark screen, the stars mascot standing on its top edge. */
 .how {
@@ -379,8 +370,6 @@ onBeforeUnmount(() => {
 .steps .is-done::before { background: var(--hero-ink); }
 .steps .is-now { color: var(--accent); }
 .steps .is-now::before { background: var(--fill); }
-.meter { height: 4px; background: var(--line); }
-.meter span { display: block; height: 4px; background: var(--fill); transition: width 0.4s ease; }
 .ctl { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
 .how + .ctl { margin-top: 18px; }
 .ctl__err { font-size: 14px; color: var(--accent); }
