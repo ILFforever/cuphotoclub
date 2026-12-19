@@ -2269,7 +2269,7 @@
       "votersOf": "have voted in this category, of {n}",
       "howTitle": "Vote on your phone",
       "howBody": "Open the contest link from the LINE group and type the number you like.",
-      "screenKeys": "← → photo · ↑ ↓ category · space autoplay · N names · G all photos · F full screen",
+      "screenKeys": "← → photo · ↑ ↓ category · space autoplay · G all photos · F full screen",
       "paused": "Paused",
       "autoplayOn": "Autoplay on",
       "place": "Place {n}",
@@ -2320,8 +2320,7 @@
       "screenPhonesNext": "No winner shown. Phones wait for the next challenge",
       "questionN": "Challenge {n}",
       "howBodyLive": "Pick 1 photo, then confirm",
-      "screenKeysLive": "← → photo · G all photos · Enter next step · F full screen",
-      "screenKeysLiveNames": "← → photo · G all photos · N names · Enter next step · F full screen"
+      "screenKeysLive": "← → photo · G all photos · Enter next step · F full screen"
     },
     "stickers": {
       "arrange": "Arrange stickers",

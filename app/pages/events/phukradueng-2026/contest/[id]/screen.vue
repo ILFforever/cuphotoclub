@@ -7,10 +7,10 @@
 //   3 closed — votes frozen, no winner shown; then the next challenge
 // Admin only (the laptop on the projector is signed in to the club admin).
 //
-// The campers' contest never shows who took a photo here (the server does not
-// even send names); the staff and alumni contest can, with N.
+// No contest shows who took a photo here; the server does not even send
+// names. They come out only on the results reveal.
 //
-// Keys: ← → photo · G all photos · Enter next step · N names (staff contest) · F full screen
+// Keys: ← → photo · G all photos · Enter next step · F full screen
 import type { CampStickerPlacement } from '~~/shared/campStickers'
 
 definePageMeta({ layout: 'camp' })
@@ -58,18 +58,13 @@ const photo = computed(() => {
 })
 const grid = ref(false)
 const autoplay = ref(true)
-const names = ref(false)
-const canNames = computed(() => data.value?.competition.accessMode === 'open')
 
-// The staff contest reads names out and steps by hand; the campers' contest
-// slides on its own with numbers only.
+// The staff contest steps by hand; the campers' contest slides on its own.
 let primed = false
 watch(data, (value) => {
   if (!value || primed) return
   primed = true
-  const open = value.competition.accessMode === 'open'
-  names.value = open
-  autoplay.value = !open
+  autoplay.value = value.competition.accessMode !== 'open'
 }, { immediate: true })
 
 // A new challenge starts from its first photo.
@@ -148,7 +143,6 @@ function onKey(event: KeyboardEvent) {
   else if (event.key === 'ArrowUp') { browse(-1); event.preventDefault() }
   else if (event.key === 'Enter') { if (primary.value && !primary.value.disabled) primary.value.run(); event.preventDefault() }
   else if (event.key === ' ') { autoplay.value = !autoplay.value; event.preventDefault() }
-  else if (event.key.toLowerCase() === 'n') { if (canNames.value) names.value = !names.value }
   else if (event.key.toLowerCase() === 'g') grid.value = !grid.value
   else if (event.key.toLowerCase() === 'f') {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -197,16 +191,14 @@ onBeforeUnmount(() => {
             <li v-for="p in photos" :key="p.id" class="all__cell">
               <img :src="p.imageUrl" alt="">
               <span class="all__num">{{ pad(p.number) }}</span>
-              <span v-if="canNames && names && p.name" class="all__name">{{ p.name }}</span>
             </li>
           </ul>
 
           <figure v-else-if="photo" class="one">
             <img :key="photo.id" class="one__img" data-edge="photo" :src="photo.imageUrl" alt="">
             <span class="one__num">{{ pad(photo.number) }}</span>
-            <figcaption v-if="canNames && names && (photo.name || photo.title)" class="one__cap">
-              <b v-if="photo.name" class="one__name">{{ photo.name }}</b>
-              <span v-if="photo.title" class="one__title">{{ photo.title }}</span>
+            <figcaption v-if="photo.title" class="one__cap">
+              <span class="one__title">{{ photo.title }}</span>
             </figcaption>
           </figure>
         </main>
@@ -251,7 +243,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="keys r-meta">
-            <template v-if="voting">{{ canNames ? t('camp.contest.screenKeysLiveNames') : t('camp.contest.screenKeysLive') }}</template>
+            <template v-if="voting">{{ t('camp.contest.screenKeysLive') }}</template>
             <template v-else>{{ t('camp.contest.screenKeys') }}</template>
             <template v-if="voting && live.stage === 'open'"> · {{ t('camp.contest.screenNoTally') }}</template>
             <template v-else-if="autoplay"> · {{ t('camp.contest.autoplayOn') }}</template>
