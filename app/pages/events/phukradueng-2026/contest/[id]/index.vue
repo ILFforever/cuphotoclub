@@ -341,6 +341,11 @@ const STICKERS: CampStickerPlacement[] = [
 ]
 
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
+const headLine = computed(() => {
+  if (status.value === 'submissions') return t('camp.contest.headSubmit', { n: questions.value[0]?.maxEntriesPerPerson ?? 1 })
+  if (status.value === 'voting') return t('camp.contest.headVote')
+  return ''
+})
 const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/${id.value}/results`))
 </script>
 
@@ -356,11 +361,16 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
       </section>
 
       <template v-else>
+        <!-- A camp photo, the phase as a label, the name, one line on what to do -->
         <header class="head" data-edge="head">
-          <p class="r-meta head__k">{{ t('camp.contest.kicker') }} · <span class="head__phase">{{ t(`camp.contest.phase.${status}`) }}</span></p>
-          <h1 class="ttl">{{ comp.title }}</h1>
-          <p v-if="comp.description" class="r-sec head__lead">{{ comp.description }}</p>
+          <img class="head__photo" src="/events/phukradueng-2026/camp-cover-2.jpg" alt="" aria-hidden="true" width="1280" height="853" fetchpriority="high">
+          <div class="head__in">
+            <span class="head__chip">{{ t(`camp.contest.phase.${status}`) }}</span>
+            <h1 class="ttl head__ttl">{{ comp.title }}</h1>
+            <p v-if="headLine" class="head__lead">{{ headLine }}</p>
+          </div>
         </header>
+        <p v-if="comp.description" class="r-sec desc">{{ comp.description }}</p>
 
         <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
 
@@ -694,18 +704,39 @@ li::marker { color: var(--fill); }
 .head {
   position: relative;
   margin: 0 -18px;
-  padding: calc(30px + env(safe-area-inset-top, 0px)) 90px 22px 18px;
+  min-height: calc(280px + env(safe-area-inset-top, 0px));
+  padding: calc(30px + env(safe-area-inset-top, 0px)) 18px 22px;
   background: var(--hero);
   color: var(--hero-ink);
   border-bottom: 2px solid var(--fill);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: flex-end;
+  overflow: hidden;
 }
-.head .r-meta { color: var(--hero-sub); }
-.head .r-sec { color: var(--hero-sub); }
-.head__phase { color: var(--hero-accent); }
-.head__lead { margin-top: 2px; }
+.head__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.head::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(12, 12, 10, 0.25) 0%, rgba(12, 12, 10, 0.15) 35%, rgba(12, 12, 10, 0.92) 100%);
+}
+.head__in { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding-right: 72px; }
+.head__chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  background: var(--fill);
+  color: var(--on-fill);
+  font-family: var(--label);
+  font-size: 13px;
+  font-weight: 500;
+}
+.head__ttl { font-size: 40px; line-height: 1.08; }
+.head__lead { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(245, 244, 240, 0.82); }
+.desc { margin: 14px 0 0; }
 
 
 .card { padding: 22px 0 8px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }

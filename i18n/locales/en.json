@@ -2219,7 +2219,7 @@
       "backToCamp": "Back to the camp page",
       "phase": {
         "draft": "Not open yet",
-        "submissions": "Taking photos",
+        "submissions": "Open for entries",
         "voting": "Voting open",
         "closed": "Voting closed",
         "results": "Results are out"
@@ -2300,6 +2300,8 @@
       "finalNote": "You can't change it after you confirm",
       "pickThis": "Pick photo {n}",
       "liveAuto": "This page follows the room screen, no need to refresh",
+      "headSubmit": "Send {n} photo per challenge",
+      "headVote": "Vote one challenge at a time, following the room screen",
       "screenStart": "Start the first challenge",
       "screenOpen": "Open voting",
       "screenClose": "Close voting",
