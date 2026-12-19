@@ -337,9 +337,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 // Where the mascots stand until an admin arranges them (Arrange stickers).
 const STICKERS: CampStickerPlacement[] = [
   { id: 'head', name: 'camera', edge: 'head:bottom', x: 0.92, h: 64, flip: false },
-  { id: 'rules', name: 'ok', edge: 'rules:top', x: 0.9, h: 52, flip: false },
-  { id: 'wait', name: 'peek', edge: 'wait:top', x: 0.82, h: 58, flip: false }
+  { id: 'rules', name: 'ok', edge: 'rules:top', x: 0.9, h: 52, flip: false }
 ]
+
+// During voting a different mascot each challenge, standing on the top line
+// of the waiting box or the confirm bar. Picked on the phone, so the server
+// render and the first paint agree (it shows once mounted).
+const VOTE_MASCOTS = ['peek', 'thumbs', 'stars', 'flex', 'determined', 'climb', 'susu', 'seeya', 'ok'] as const
+const voteMascot = ref<(typeof VOTE_MASCOTS)[number] | null>(null)
+onMounted(() => {
+  watch(() => live.value?.questionId, (questionId, previous) => {
+    if (!questionId || questionId === previous) return
+    const pool = VOTE_MASCOTS.filter(name => name !== voteMascot.value)
+    voteMascot.value = pool[Math.floor(Math.random() * pool.length)] ?? 'peek'
+  }, { immediate: true })
+})
 
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
 const headLine = computed(() => {
@@ -556,6 +568,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
           <!-- Voting: one category at a time, following the room screen -->
           <template v-else-if="status === 'voting'">
             <section v-if="!active" class="wait" data-edge="wait">
+              <CampSticker name="peek" :h="58" class="wait__stk" />
               <p class="r-lbl">{{ t('camp.contest.liveIdleK') }}</p>
               <p class="wait__body">{{ t('camp.contest.liveIdle') }}</p>
             </section>
@@ -566,6 +579,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
               </div>
 
               <section v-if="live?.stage === 'show'" class="wait" data-edge="wait">
+                <CampSticker v-if="voteMascot" :name="voteMascot" :h="58" class="wait__stk" />
                 <p class="wait__body">{{ t('camp.contest.liveShow') }}</p>
               </section>
 
@@ -579,6 +593,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
                   </figure>
                 </section>
                 <section class="wait" data-edge="wait">
+                  <CampSticker v-if="voteMascot" :name="voteMascot" :h="58" class="wait__stk" />
                   <template v-if="isLastLive && live?.stage === 'closed'">
                     <p class="r-lbl">{{ t('camp.contest.allDoneK') }}</p>
                     <p class="wait__body">{{ t('camp.contest.allDonePhone') }}</p>
@@ -591,6 +606,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
               </template>
 
               <section v-else-if="live?.stage === 'closed'" class="wait" data-edge="wait">
+                <CampSticker v-if="voteMascot" :name="voteMascot" :h="58" class="wait__stk" />
                 <p class="wait__body">{{ isLastLive ? t('camp.contest.allDonePhone') : t('camp.contest.liveMissed') }}</p>
               </section>
 
@@ -632,6 +648,7 @@ const resultsPath = computed(() => localePath(`/events/phukradueng-2026/contest/
                   </li>
                 </ul>
                 <div class="pickbar">
+                  <CampSticker v-if="voteMascot" :name="voteMascot" :h="52" class="pickbar__stk" />
                   <button class="btn" type="button" :disabled="!picked || Boolean(busy)" @click="confirmVote">
                     {{ picked ? t('camp.contest.confirmVote', { n: pad(picked.number) }) : t('camp.contest.pickFirst') }}
                   </button>
@@ -1043,6 +1060,8 @@ li::marker { color: var(--fill); }
 }
 .pickbar__note { margin: 0; text-align: center; color: var(--hero-sub); }
 .live__note { margin-top: 16px; }
+.wait__stk { position: absolute; right: 18px; bottom: calc(100% + 2px); pointer-events: none; }
+.pickbar__stk { position: absolute; right: 18px; bottom: calc(100% + 2px); pointer-events: none; }
 
 .rules { position: relative; margin-top: 64px; border-top: 2px solid var(--ink); }
 .rules__sum { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; }
