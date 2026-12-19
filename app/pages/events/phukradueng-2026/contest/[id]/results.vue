@@ -106,7 +106,6 @@ function byline(row: Row) {
       </section>
 
       <template v-else>
-        <p v-if="data.preview" class="preview">{{ t('compete.previewBanner') }}</p>
 
         <!-- The end -->
         <section v-if="done" class="msg">
@@ -173,18 +172,6 @@ function byline(row: Row) {
   text-align: center;
 }
 .back { color: var(--accent); margin-top: 8px; }
-.preview {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  padding: 6px;
-  text-align: center;
-  font-size: 13px;
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-}
 
 .show { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: minmax(0, 100%); }
 .show__ph { position: relative; margin: 0; min-width: 0; min-height: 0; overflow: hidden; }
