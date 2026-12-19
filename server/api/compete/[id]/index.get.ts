@@ -61,7 +61,8 @@ export default defineEventHandler(async (event) => {
       accessMode: competition.accessMode,
       needsAccessCode: competition.accessMode === 'roster' && Boolean(competition.accessCode),
       scoring: competition.scoring,
-      maxBytesPerPhoto: competitionMaxBytes(competition)
+      maxBytesPerPhoto: competitionMaxBytes(competition),
+      camp: isCampCompetition(competition)
     },
     questions: questions.map((question) => {
       const entries = entriesIn.get(question.id) ?? 0

@@ -37,3 +37,14 @@ export async function setCompetitionLive(competitionId: string, live: Competitio
     .onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedAt: new Date() } })
   return value
 }
+
+// The Phu Kradueng camp contests (temporary, Dec 2026): every competition made
+// during the camp window. The general /compete page sends these to the camp
+// contest page, which has the send button and follows the room screen. Told
+// apart by date so no contest id goes into this public repo.
+const CAMP_FROM = Date.UTC(2026, 11, 14) // 14 Dec 2026
+const CAMP_UNTIL = Date.UTC(2026, 11, 22) // 22 Dec 2026
+export function isCampCompetition(competition: { createdAt: Date | null }) {
+  const at = competition.createdAt?.getTime() ?? 0
+  return at >= CAMP_FROM && at < CAMP_UNTIL
+}

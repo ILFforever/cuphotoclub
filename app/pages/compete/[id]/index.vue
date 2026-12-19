@@ -36,6 +36,7 @@ interface CompetitionState {
     needsAccessCode: boolean
     scoring: 'public' | 'judges' | 'both'
     maxBytesPerPhoto: number
+    camp?: boolean
   }
   questions: Question[]
   me: {
@@ -81,6 +82,12 @@ if (import.meta.server && !state.value) {
 }
 
 const comp = computed(() => state.value?.competition ?? null)
+
+// The camp contests live on the camp contest page (send button, voting run
+// from the room screen); this general page can't follow them.
+if (comp.value?.camp) {
+  await navigateTo(localePath(`/events/phukradueng-2026/contest/${encodeURIComponent(comp.value.id)}`), { redirectCode: 302, replace: true })
+}
 const me = computed(() => state.value?.me ?? null)
 const status = computed<Status>(() => comp.value?.status ?? 'draft')
 const questions = computed(() => state.value?.questions ?? [])
