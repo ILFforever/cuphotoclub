@@ -91,12 +91,6 @@ const STICKERS: CampStickerPlacement[] = [
 ]
 
 const pad = (n?: number) => String(n ?? 0).padStart(2, '0')
-function score(row: Row) {
-  const s = data.value?.competition.scoring
-  if (s === 'judges') return t('compete.scoreJudges', { n: row.judgeVotes })
-  if (s === 'both') return t('compete.scoreBoth', { score: row.score, votes: row.attendeeVotes, judges: row.judgeVotes })
-  return t('camp.contest.votes', { n: row.attendeeVotes }, row.attendeeVotes)
-}
 function byline(row: Row) {
   return [t('camp.contest.photoNumber', { n: pad(row.number) }), row.name, row.groupName].filter(Boolean).join(' · ')
 }
@@ -142,7 +136,6 @@ function byline(row: Row) {
             <template v-for="row in top.rows" :key="row.id">
               <h1 class="ttl">{{ row.title || t('compete.untitled') }}</h1>
               <p class="r-sec">{{ byline(row) }}</p>
-              <p class="r-meta">{{ score(row) }}</p>
             </template>
 
             <div v-if="below.length" class="below" data-edge="below">
@@ -193,11 +186,15 @@ function byline(row: Row) {
   color: var(--warn-ink);
 }
 
-.show { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
-.show__ph { margin: 0; padding: 32px; display: flex; align-items: center; justify-content: center; min-width: 0; }
-.show__ph img { max-width: 100%; max-height: 100%; object-fit: contain; animation: rise 0.8s ease; }
+.show { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: minmax(0, 100%); }
+.show__ph { position: relative; margin: 0; min-width: 0; min-height: 0; overflow: hidden; }
+/* Out of the flow and contain-fit, as on the room screen: a tall photo can't
+   grow the row, and every photo keeps its own shape. */
+.show__ph img { position: absolute; inset: 32px; width: calc(100% - 64px); height: calc(100% - 64px); object-fit: contain; animation: rise 0.8s ease; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 .show__side {
+  min-height: 0;
+  overflow-y: auto;
   border-left: 1px solid var(--line);
   padding: 48px 32px 56px;
   display: flex;

@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 }
 .how__k { font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: #E8186E; }
 .how__t { font-size: 16px; line-height: 1.45; margin-top: 4px; }
-.how__qr { width: 220px; max-width: 100%; margin-top: 12px; line-height: 0; }
+.how__qr { width: 154px; max-width: 100%; margin-top: 12px; line-height: 0; }
 .how__qr :deep(svg) { width: 100%; height: auto; display: block; }
 .keys { margin-top: 12px; font-size: 12px; }
 
