@@ -325,7 +325,6 @@ export default defineNuxtConfig({
         'heroicons:star-solid',
         'heroicons:trash',
         'heroicons:user-group',
-        'heroicons:wrench-screwdriver',
         'heroicons:x-mark',
         'simple-icons:facebook',
         'simple-icons:instagram',

@@ -135,8 +135,6 @@ const smallStories = computed(() => feed.value.slice(1, 5))
 // ── Scroll UI: reading-progress bar + nav dark→light handoff at the hero edge.
 const navLight = ref(false)
 const progress = ref(0)
-const constructionNoticeOpen = ref(false)
-const constructionNoticeKey = 'cu-photo-construction-notice-dismissed'
 
 // ── Landing gate: hold a loading screen until the hero image is on screen so
 //    visitors never see the page assemble behind a blank hero. A safety timeout
@@ -181,10 +179,6 @@ function onScroll() {
   navLight.value = window.scrollY > window.innerHeight * 0.9
 }
 
-function dismissConstructionNotice() {
-  constructionNoticeOpen.value = false
-  if (import.meta.client) sessionStorage.setItem(constructionNoticeKey, '1')
-}
 
 function prewarmPhotoGridWhenIdle() {
   // typeof check (not `in`): `in` narrows window to never in the else branch
@@ -204,7 +198,6 @@ onMounted(() => {
   if (heroImages.value.length > 1) {
     heroIndex.value = Math.floor(Math.random() * heroImages.value.length)
   }
-  constructionNoticeOpen.value = sessionStorage.getItem(constructionNoticeKey) !== '1'
   window.addEventListener('scroll', onScroll, { passive: true })
   if (introSection.value) {
     introObserver = new IntersectionObserver(([entry]) => {
@@ -309,32 +302,6 @@ useSeoMeta({
 
     <AboutSection :about="clubroomWithImage ?? localizedSite.about" :data-chapter="t('site.about.eyebrow')" />
 
-    <Teleport to="body">
-      <div
-        v-if="constructionNoticeOpen"
-        class="construction-notice"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="construction-title"
-      >
-        <div class="construction-notice__backdrop" @click="dismissConstructionNotice" />
-        <section class="construction-notice__panel">
-          <p class="construction-notice__kicker">CU PHOTOCLUB / NOTICE</p>
-          <div class="construction-notice__heading">
-            <h2 id="construction-title">{{ t('home.constructionTitle') }}</h2>
-            <span class="construction-notice__mark" aria-hidden="true">
-              <Icon name="heroicons:wrench-screwdriver" />
-            </span>
-          </div>
-          <p>
-            {{ t('home.constructionBody') }}
-          </p>
-          <button type="button" class="construction-notice__button" @click="dismissConstructionNotice">
-            {{ t('home.constructionButton') }}
-          </button>
-        </section>
-      </div>
-    </Teleport>
   </div>
 </template>
 
@@ -486,97 +453,5 @@ useSeoMeta({
   height: 2px;
   background: var(--accent);
   transition: width 0.1s linear;
-}
-
-.construction-notice {
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  display: grid;
-  place-items: center;
-  padding: 1.25rem;
-}
-
-.construction-notice__backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(12, 12, 10, 0.72);
-}
-
-.construction-notice__panel {
-  position: relative;
-  width: min(100%, 520px);
-  background: var(--body-bg);
-  color: var(--dark);
-  border-top: 2px solid var(--accent);
-  padding: clamp(1.5rem, 5vw, 2.4rem);
-  box-shadow: 0 1.5rem 4rem rgba(12, 12, 10, 0.34);
-}
-
-.construction-notice__heading {
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 4vw, 2rem);
-}
-
-.construction-notice__heading h2 {
-  flex: 1;
-}
-
-.construction-notice__mark {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: var(--accent);
-  font-size: clamp(3.25rem, 9vw, 4.6rem);
-}
-
-.construction-notice__mark :deep(svg),
-.construction-notice__mark :deep(.iconify) {
-  width: 1em;
-  height: 1em;
-  stroke-width: 1.15;
-}
-
-.construction-notice__kicker {
-  font-family: var(--font-latin-sans);
-  font-size: 0.54rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 1rem;
-}
-
-.construction-notice h2 {
-  font-family: var(--font-serif);
-  font-size: clamp(2rem, 5vw, 3rem);
-  font-weight: 300;
-  line-height: 1.08;
-  letter-spacing: 0;
-}
-
-.construction-notice p:not(.construction-notice__kicker) {
-  margin-top: 1rem;
-  color: var(--muted);
-  line-height: 1.85;
-}
-
-.construction-notice__button {
-  margin-top: 1.5rem;
-  min-height: 2.65rem;
-  border: 1px solid var(--dark);
-  background: var(--dark);
-  color: #F5F4F0;
-  padding: 0.72rem 1rem;
-  font-family: var(--font-sans);
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.construction-notice__button:hover {
-  background: var(--accent);
-  border-color: var(--accent);
 }
 </style>
